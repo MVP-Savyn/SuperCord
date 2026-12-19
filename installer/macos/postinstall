@@ -1,0 +1,254 @@
+#!/bin/bash
+set -euo pipefail
+
+# SuperCord macOS .pkg postinstall (Auto-detect + Vencord / Equicord / Plugin-Only / Uninstall)
+# Never calls codesign or edits Info.plist on Discord.app to preserve TeamIdentifier 53Q6R32WPB (Krisp).
+
+MODE_FLAG="/Library/Application Support/SuperCord/.chosen-mode"
+CHOSEN_MODE="auto"
+if [ -f "$MODE_FLAG" ]; then
+    CHOSEN_MODE="$(tr -d '[:space:]' < "$MODE_FLAG" | tr '[:upper:]' '[:lower:]')"
+    rm -f "$MODE_FLAG"
+fi
+
+CONSOLE_USER="$(stat -f '%Su' /dev/console 2>/dev/null || echo "${USER:-}")"
+if [ -z "$CONSOLE_USER" ] || [ "$CONSOLE_USER" = "root" ] || [ "$CONSOLE_USER" = "loginwindow" ]; then
+    exit 0
+fi
+
+USER_HOME="$(dscl . -read "/Users/$CONSOLE_USER" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+[ -n "$USER_HOME" ] || USER_HOME="/Users/$CONSOLE_USER"
+
+SYS_DIR="/Library/Application Support/SuperCord"
+USER_DATA="$USER_HOME/Library/Application Support/SuperCord"
+PLUGINS_DIR="$USER_DATA/plugins"
+TARGET_JSON="$USER_DATA/target.json"
+LEGACY_CC_DIST="$USER_HOME/Library/Application Support/CinemaCord/addon-dist"
+LOG_FILE="$USER_DATA/macos-install.log"
+
+log_msg() {
+    mkdir -p "$USER_DATA" 2>/dev/null || true
+    printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$LOG_FILE" 2>/dev/null || true
+}
+
+is_electron_discord_app() {
+    local app_dir="$1"
+    [ -d "$app_dir/Contents/Frameworks/Electron Framework.framework" ] && \
+        ([ -f "$app_dir/Contents/Resources/app.asar" ] || [ -f "$app_dir/Contents/Resources/_app.asar" ])
+}
+
+add_electron_app() {
+    local candidate="$1"
+    [ -d "$candidate/Contents/Resources" ] || return 0
+    is_electron_discord_app "$candidate" || return 0
+    local existing=""
+    for existing in "${DISCORD_APPS[@]:-}"; do
+        [ "$existing" = "$candidate" ] && return 0
+    done
+    DISCORD_APPS+=("$candidate")
+}
+
+DISCORD_APPS=()
+for candidate in \
+    "/Applications/Discord.app" \
+    "/Applications/Discord PTB.app" \
+    "/Applications/Discord Canary.app" \
+    "/Applications/Discord Development.app" \
+    "$USER_HOME/Applications/Discord.app" \
+    "$USER_HOME/Applications/Discord PTB.app" \
+    "$USER_HOME/Applications/Discord Canary.app" \
+    "$USER_HOME/Applications/Discord Development.app"; do
+    add_electron_app "$candidate"
+done
+
+SUPPORT_DISCORD_BASE="$USER_HOME/Library/Application Support"
+for pair in \
+    "discord:Discord.app" \
+    "discordptb:Discord PTB.app" \
+    "discordcanary:Discord Canary.app" \
+    "discorddevelopment:Discord Development.app"; do
+    BRANCH_DIR="${pair%%:*}"
+    APP_BUNDLE_NAME="${pair#*:}"
+    for candidate in "$SUPPORT_DISCORD_BASE/$BRANCH_DIR"/app-*/"$APP_BUNDLE_NAME"; do
+        add_electron_app "$candidate"
+    done
+done
+
+if [ "$CHOSEN_MODE" = "uninstall" ]; then
+    orig_patcher=""
+    if [ -f "$TARGET_JSON" ] && command -v python3 >/dev/null 2>&1; then
+        orig_patcher="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8-sig")).get("targetPatcher",""))' "$TARGET_JSON" 2>/dev/null || true)"
+    fi
+    for app in "${DISCORD_APPS[@]:-}"; do
+        [ -n "$app" ] || continue
+        RES_DIR="$app/Contents/Resources"
+        if [ -f "$RES_DIR/_app.asar" ]; then
+            if [ -n "$orig_patcher" ] && [ -f "$orig_patcher" ] && [[ "$orig_patcher" != *"SuperCord"* ]]; then
+                python3 - "$RES_DIR/app.asar" "$orig_patcher" <<'PY' || true
+import json, struct, sys
+asar_path, target = sys.argv[1], sys.argv[2]
+pkg = b'{"name":"discord","main":"index.js"}'
+idx = f'require({json.dumps(target)});\n'.encode("utf-8")
+hdr = json.dumps({"files":{"package.json":{"size":len(pkg),"offset":"0"},"index.js":{"size":len(idx),"offset":str(len(pkg))}}}).encode("utf-8")
+pad = (4 - len(hdr) % 4) % 4
+data_sz = len(hdr) + pad
+with open(asar_path, "wb") as f:
+    f.write(struct.pack("<IIII", 4, data_sz + 8, data_sz + 4, len(hdr)) + hdr + b"\x00"*pad + pkg + idx)
+PY
+            else
+                rm -f "$RES_DIR/app.asar"
+                mv -f "$RES_DIR/_app.asar" "$RES_DIR/app.asar"
+            fi
+        fi
+    done
+    rm -rf "$USER_DATA" "$SYS_DIR"
+    exit 0
+fi
+
+mkdir -p "$USER_DATA/manager"
+if [ -f "$SYS_DIR/supercord-loader.js" ]; then
+    cp -f "$SYS_DIR/supercord-loader.js" "$USER_DATA/supercord-loader.js"
+    [ -f "$SYS_DIR/package.json" ] && cp -f "$SYS_DIR/package.json" "$USER_DATA/package.json"
+    [ -d "$SYS_DIR/manager" ] && cp -Rf "$SYS_DIR/manager/"* "$USER_DATA/manager/"
+fi
+chown -R "$CONSOLE_USER:staff" "$USER_DATA"
+log_msg "Starting SuperCord postinstall (user=$CONSOLE_USER mode=$CHOSEN_MODE)"
+
+is_usable_patcher() {
+    local p="$1"
+    [ -n "$p" ] && [ -f "$p" ] || return 1
+    [[ "$p" != *"SuperCord/supercord-loader.js"* ]] || return 1
+    [[ "$p" != *"CinemaCord/addon-dist/chain-loader.js"* ]] || return 1
+    if [[ "$p" == */Vencord/dist/* ]] && grep -q "migrateLegacyToAsar" "$p" 2>/dev/null; then
+        return 1
+    fi
+    return 0
+}
+
+detect_patcher() {
+    for shim in "$@"; do
+        if [ -f "$shim" ]; then
+            local existing
+            existing="$(grep -aoE 'require\("[^"]+"\)' "$shim" 2>/dev/null | head -n1 | sed -E 's/^require\("([^"]+)"\)$/\1/' || true)"
+            if is_usable_patcher "$existing"; then
+                echo "$existing"; return 0
+            fi
+        fi
+    done
+    for p in \
+        "$USER_HOME/Library/Application Support/DiscordP2P/bundles/addon-dist/chain-loader.js" \
+        "$USER_HOME/Library/Application Support/Equicord/equicord.asar" \
+        "$USER_HOME/Library/Application Support/Equicord/desktop.asar" \
+        "$USER_HOME/Library/Application Support/Equicord/dist/desktop/patcher.js" \
+        "$USER_HOME/Library/Application Support/Equicord/dist/patcher.js" \
+        "$USER_HOME/Library/Application Support/Vencord/dist/patcher.js" \
+        "$USER_HOME/Library/Application Support/Vencord/dist/desktop/patcher.js" \
+        "$USER_HOME/Library/Application Support/Vencord/vencord.asar" \
+        "$USER_HOME/Library/Application Support/Vencord/desktop.asar"; do
+        if is_usable_patcher "$p"; then
+            echo "$p"; return 0
+        fi
+    done
+    return 1
+}
+
+install_equicord() {
+    local base="$USER_HOME/Library/Application Support/Equicord"
+    local dest="$base/equicord.asar"
+    mkdir -p "$base"
+    curl -fsSL -o "$dest" "https://github.com/Equicord/Equicord/releases/latest/download/desktop.asar"
+    chown -R "$CONSOLE_USER:staff" "$base"
+    chmod 644 "$dest"
+    echo "$dest"
+}
+
+install_vencord() {
+    local base="$USER_HOME/Library/Application Support/Vencord"
+    local dest_dist="$base/dist"
+    mkdir -p "$dest_dist"
+    rm -f "$base/vencord.asar"
+    local base_url="https://github.com/Vendicated/Vencord/releases/latest/download"
+    for f in patcher.js preload.js renderer.js renderer.css; do
+        curl -fsSL -o "$dest_dist/$f" "$base_url/$f"
+    done
+    printf '{}' > "$dest_dist/package.json"
+    chown -R "$CONSOLE_USER:staff" "$base"
+    echo "$dest_dist/patcher.js"
+}
+
+migrate_legacy_cinemacord() {
+    if [ -f "$LEGACY_CC_DIST/addon-native.cjs" ] && [ -f "$LEGACY_CC_DIST/addon-renderer.js" ]; then
+        local dst="$PLUGINS_DIR/CinemaCord/0.4.0"
+        if [ ! -f "$dst/addon-renderer.js" ]; then
+            mkdir -p "$dst"
+            cp -Rf "$LEGACY_CC_DIST/"* "$dst/"
+            rm -f "$dst/chain-loader.js" "$dst/"*.bak "$dst/"*.old 2>/dev/null || true
+            chown -R "$CONSOLE_USER:staff" "$PLUGINS_DIR"
+            log_msg "Migrated legacy CinemaCord into $dst"
+        fi
+    fi
+}
+
+PATCHER_PATH=""
+RESOLVED_MODE="$CHOSEN_MODE"
+if [ "$CHOSEN_MODE" = "vencord" ]; then
+    PATCHER_PATH="$(install_vencord || true)"
+elif [ "$CHOSEN_MODE" = "equicord" ]; then
+    PATCHER_PATH="$(install_equicord || true)"
+else
+    for app in "${DISCORD_APPS[@]:-}"; do
+        [ -n "$app" ] || continue
+        if PATCHER_PATH="$(detect_patcher "$app/Contents/Resources/app.asar" "$app/Contents/Resources/app/index.js")"; then
+            RESOLVED_MODE="existing"; break
+        fi
+    done
+    if [ -z "$PATCHER_PATH" ]; then
+        PATCHER_PATH="$(detect_patcher || true)"
+        [ -n "$PATCHER_PATH" ] && RESOLVED_MODE="existing"
+    fi
+    if [ -z "$PATCHER_PATH" ]; then
+        PATCHER_PATH="$(install_vencord || true)"
+        RESOLVED_MODE="vencord"
+    fi
+fi
+
+if [ -n "$PATCHER_PATH" ]; then
+    printf '{\n  "targetPatcher": "%s",\n  "mode": "%s"\n}\n' "$PATCHER_PATH" "$RESOLVED_MODE" > "$TARGET_JSON"
+    chown "$CONSOLE_USER:staff" "$TARGET_JSON"
+    log_msg "Configured targetPatcher=$PATCHER_PATH mode=$RESOLVED_MODE"
+fi
+
+migrate_legacy_cinemacord
+
+write_supercord_asar() {
+    local out_asar="$1"
+    python3 - "$out_asar" "$USER_DATA/supercord-loader.js" <<'PY'
+import json, struct, sys
+asar_path, loader = sys.argv[1], sys.argv[2]
+pkg = b'{"name":"discord","main":"index.js"}'
+idx = f'require({json.dumps(loader)});\n'.encode("utf-8")
+hdr = json.dumps({"files":{"package.json":{"size":len(pkg),"offset":"0"},"index.js":{"size":len(idx),"offset":str(len(pkg))}}}).encode("utf-8")
+pad = (4 - len(hdr) % 4) % 4
+data_sz = len(hdr) + pad
+with open(asar_path, "wb") as f:
+    f.write(struct.pack("<IIII", 4, data_sz + 8, data_sz + 4, len(hdr)) + hdr + b"\x00"*pad + pkg + idx)
+PY
+}
+
+for app in "${DISCORD_APPS[@]:-}"; do
+    [ -n "$app" ] || continue
+    RES_DIR="$app/Contents/Resources"
+    if [ -f "$RES_DIR/app.asar" ]; then
+        ASAR_SIZE="$(stat -f '%z' "$RES_DIR/app.asar" 2>/dev/null || echo 0)"
+        if [ ! -f "$RES_DIR/_app.asar" ] || [ "$ASAR_SIZE" -gt 524288 ]; then
+            mv -f "$RES_DIR/app.asar" "$RES_DIR/_app.asar"
+        fi
+    fi
+    rm -rf "$RES_DIR/app"
+    write_supercord_asar "$RES_DIR/app.asar"
+    /usr/bin/xattr -dr com.apple.quarantine "$app" >/dev/null 2>&1 || true
+    chown -R "$CONSOLE_USER:staff" "$RES_DIR" 2>/dev/null || true
+    log_msg "Chained SuperCord in $app"
+done
+
+exit 0

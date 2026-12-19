@@ -1,0 +1,114 @@
+name: Build & Release SuperCord Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.1.0)"
+        required: false
+        default: "0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run syntax checks & smoke tests
+        run: |
+          npm run check
+          npm test
+      - name: Build Windows Installer (.exe) with Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          $ver = "${{ github.event.inputs.version || '0.1.0' }}"
+          if ("${{ github.ref_name }}".StartsWith("v")) {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          }
+          & $iscc "/DMyAppVersion=$ver" "installer\SuperCord.iss"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: release-out/SuperCord-Installer.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build macOS .pkg Installer
+        run: |
+          VER="${{ github.event.inputs.version || '0.1.0' }}"
+          if [[ "${GITHUB_REF_NAME}" == v* ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          fi
+          chmod +x installer/macos/build-macos-pkg.sh installer/macos/postinstall
+          bash installer/macos/build-macos-pkg.sh "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-installer
+          path: release-out/SuperCord-macOS-Installer.pkg
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install rpmbuild & zip
+        run: sudo apt-get update && sudo apt-get install -y rpm zip
+      - name: Build Linux packages (.deb, .rpm, .sh) and universal .zip
+        run: |
+          VER="${{ github.event.inputs.version || '0.1.0' }}"
+          if [[ "${GITHUB_REF_NAME}" == v* ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          fi
+          chmod +x installer/linux/build-linux-pkgs.sh installer/linux/install.sh
+          bash installer/linux/build-linux-pkgs.sh "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-and-addon
+          path: |
+            release-out/SuperCord-Linux.deb
+            release-out/SuperCord-Linux.rpm
+            release-out/SuperCord-Linux-install.sh
+            release-out/SuperCord-Addon.zip
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-macos, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: List artifacts to publish
+        run: find artifacts -type f -exec ls -lh {} +
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: SuperCord ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/windows-installer/SuperCord-Installer.exe
+            artifacts/macos-installer/SuperCord-macOS-Installer.pkg
+            artifacts/linux-and-addon/SuperCord-Linux.deb
+            artifacts/linux-and-addon/SuperCord-Linux.rpm
+            artifacts/linux-and-addon/SuperCord-Linux-install.sh
+            artifacts/linux-and-addon/SuperCord-Addon.zip

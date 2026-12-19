@@ -1,0 +1,673 @@
+/* SuperCord Native Blue Section — matches Vencord/Equicord plugin cards */
+
+.supercord-section {
+    margin: 20px 0 22px 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    color: var(--text-normal, #dbdee1);
+}
+
+.supercord-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(56, 139, 253, 0.28);
+    flex-wrap: wrap;
+}
+
+.supercord-header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.supercord-accent-bar {
+    width: 4px;
+    height: 16px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #58a6ff 0%, #2563eb 100%);
+    box-shadow: 0 0 8px rgba(88, 166, 255, 0.45);
+    flex-shrink: 0;
+}
+
+.supercord-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #79b8ff;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+}
+
+.supercord-meta {
+    font-size: 12px;
+    color: rgba(165, 196, 238, 0.78);
+    font-weight: 500;
+}
+
+.supercord-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.supercord-version-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(56, 139, 253, 0.14);
+    border: 1px solid rgba(56, 139, 253, 0.28);
+    color: #79b8ff;
+}
+
+.supercord-btn {
+    appearance: none;
+    border: 1px solid rgba(56, 139, 253, 0.28);
+    border-radius: 6px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1.25;
+    color: #d8e8ff;
+    background: rgba(56, 139, 253, 0.14);
+    transition: background 130ms ease, border-color 130ms ease, color 130ms ease, opacity 130ms ease;
+}
+
+.supercord-btn:hover:not(:disabled) {
+    background: rgba(56, 139, 253, 0.26);
+    border-color: rgba(88, 166, 255, 0.55);
+    color: #fff;
+}
+
+.supercord-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.supercord-btn-brand {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border-color: rgba(147, 197, 253, 0.35);
+    color: #fff;
+}
+
+.supercord-btn-brand:hover:not(:disabled) {
+    background: linear-gradient(135deg, #58a6ff 0%, #3b82f6 100%);
+    border-color: rgba(191, 219, 254, 0.55);
+}
+
+.supercord-btn-compact {
+    padding: 3px 9px;
+    font-size: 11px;
+    border-radius: 999px;
+}
+
+.supercord-icon-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 3px;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: rgba(168, 195, 232, 0.85);
+    transition: color 120ms ease, background 120ms ease, transform 120ms ease;
+    flex-shrink: 0;
+}
+
+.supercord-icon-btn:hover:not(:disabled) {
+    color: #79b8ff;
+    background: rgba(56, 139, 253, 0.16);
+}
+
+.supercord-icon-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.supercord-icon-btn-pages:hover:not(:disabled) {
+    color: #a5d6ff;
+    transform: translate(1px, -1px);
+}
+
+.supercord-icon-btn-brand {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    color: #fff;
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    width: 30px;
+    height: 30px;
+}
+
+.supercord-icon-btn-brand:hover:not(:disabled) {
+    background: linear-gradient(135deg, #58a6ff 0%, #3b82f6 100%);
+    color: #fff;
+}
+
+.supercord-icon-btn-bordered {
+    width: 32px;
+    height: 32px;
+    background: rgba(56, 139, 253, 0.12);
+    border: 1px solid rgba(56, 139, 253, 0.28);
+    color: #d8e8ff;
+}
+
+.supercord-icon-btn-bordered:hover:not(:disabled) {
+    background: rgba(56, 139, 253, 0.26);
+    border-color: rgba(88, 166, 255, 0.58);
+    color: #fff;
+}
+
+@keyframes supercord-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.supercord-spin svg {
+    animation: supercord-spin 0.9s linear infinite;
+}
+
+/* Flag language switcher */
+.supercord-lang-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.supercord-lang-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 139, 253, 0.28);
+    background: rgba(56, 139, 253, 0.12);
+    color: #d8e8ff;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+}
+
+.supercord-lang-btn:hover {
+    background: rgba(56, 139, 253, 0.24);
+    border-color: rgba(88, 166, 255, 0.55);
+}
+
+.supercord-lang-menu {
+    position: absolute;
+    top: calc(100% + 5px);
+    right: 0;
+    z-index: 10050;
+    min-width: 132px;
+    padding: 4px;
+    border-radius: 8px;
+    background: rgba(18, 24, 38, 0.98);
+    border: 1px solid rgba(88, 166, 255, 0.38);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.supercord-lang-option {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #d8e8ff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+}
+
+.supercord-lang-option:hover,
+.supercord-lang-option-active {
+    background: rgba(56, 139, 253, 0.22);
+    color: #fff;
+}
+
+.supercord-flag {
+    width: 16px;
+    height: 11px;
+    border-radius: 2px;
+    overflow: hidden;
+    display: inline-block;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* Modal author pill linking to Savin's GitHub */
+.supercord-author-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px 3px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 139, 253, 0.3);
+    background: rgba(56, 139, 253, 0.12);
+    color: #9ecbff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.supercord-author-link:hover {
+    background: rgba(56, 139, 253, 0.25);
+    border-color: rgba(88, 166, 255, 0.65);
+    color: #fff;
+}
+
+/* Advantages list vs native Discord */
+.supercord-advantages {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(56, 139, 253, 0.08);
+    border: 1px solid rgba(56, 139, 253, 0.24);
+}
+
+.supercord-advantages-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #79b8ff;
+    margin-bottom: 2px;
+}
+
+.supercord-advantage-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 14.5px;
+    line-height: 1.45;
+    color: rgba(226, 238, 252, 0.94);
+}
+
+.supercord-advantage-check {
+    color: #4ade80;
+    font-weight: 800;
+    font-size: 14.5px;
+    line-height: 1.4;
+    flex-shrink: 0;
+}
+
+.supercord-disclaimer {
+    font-size: 12.5px;
+    line-height: 1.48;
+    color: rgba(253, 230, 162, 0.92);
+    background: rgba(240, 178, 50, 0.10);
+    border: 1px solid rgba(240, 178, 50, 0.32);
+    border-left: 3px solid #f0b232;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 0;
+}
+
+.supercord-tech-note {
+    font-size: 13px;
+    line-height: 1.48;
+    color: rgba(165, 192, 226, 0.78);
+    border-top: 1px dashed rgba(56, 139, 253, 0.2);
+    padding-top: 8px;
+    margin: 0;
+}
+
+.supercord-icon-btn-danger {
+    color: rgba(242, 118, 120, 0.78);
+    opacity: 0.75;
+}
+
+.supercord-icon-btn-danger:hover:not(:disabled) {
+    color: #ff6b6e;
+    background: rgba(242, 63, 67, 0.18);
+    opacity: 1;
+}
+
+.supercord-safemode-banner,
+.supercord-restart-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: rgba(22, 30, 48, 0.92);
+    border: 1px solid rgba(56, 139, 253, 0.28);
+    font-size: 13px;
+}
+
+.supercord-safemode-banner {
+    border-left: 3px solid var(--status-warning, #f0b232);
+}
+
+.supercord-restart-banner {
+    border-left: 3px solid #3b82f6;
+}
+
+/* 2-column grid matching Vencord/Equicord native Plugins grid */
+.supercord-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 680px) {
+    .supercord-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Exact native card geometry with stylized blue tint & solid frosted readability */
+.supercord-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 15px 16px;
+    min-height: 92px;
+    box-sizing: border-box;
+    border-radius: 8px;
+    cursor: pointer;
+    background: linear-gradient(135deg, rgba(30, 58, 110, 0.88) 0%, rgba(19, 25, 38, 0.93) 100%);
+    border: 1px solid rgba(56, 139, 253, 0.42);
+    backdrop-filter: blur(8px);
+    transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+
+.supercord-card:hover {
+    border-color: rgba(110, 178, 255, 0.82);
+    background: linear-gradient(135deg, rgba(35, 68, 128, 0.92) 0%, rgba(22, 30, 46, 0.96) 100%);
+    box-shadow: 0 4px 16px rgba(15, 58, 132, 0.34);
+}
+
+.supercord-card-uninstalled {
+    border-style: dashed;
+    border-color: rgba(56, 139, 253, 0.35);
+    background: linear-gradient(135deg, rgba(24, 38, 66, 0.78) 0%, rgba(19, 24, 34, 0.84) 100%);
+}
+
+.supercord-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+.supercord-card-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.supercord-card-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #eef5ff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.supercord-card-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.supercord-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: rgba(56, 139, 253, 0.18);
+    color: #8cc4ff;
+    border: 1px solid rgba(56, 139, 253, 0.25);
+    flex-shrink: 0;
+}
+
+.supercord-badge-update {
+    background: rgba(34, 197, 94, 0.16);
+    color: #4ade80;
+    border-color: rgba(74, 222, 128, 0.35);
+}
+
+.supercord-badge-error {
+    background: rgba(242, 63, 67, 0.16);
+    color: #f87171;
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+.supercord-card-desc {
+    font-size: 15px;
+    line-height: 1.42;
+    color: rgba(212, 226, 245, 0.88);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.supercord-card-status {
+    font-size: 11px;
+    color: #f87171;
+    word-break: break-word;
+}
+
+/* Native Vencord-style X/Check toggle switch, stylized in blue */
+.supercord-switch {
+    position: relative;
+    width: 40px;
+    height: 24px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    background: #6d7482;
+    transition: background 140ms ease, box-shadow 140ms ease;
+    flex-shrink: 0;
+}
+
+.supercord-switch[aria-checked="true"] {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+}
+
+.supercord-switch::after {
+    content: "×";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    color: #6d7482;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    transition: transform 140ms ease, color 140ms ease;
+}
+
+.supercord-switch[aria-checked="true"]::after {
+    content: "✓";
+    transform: translateX(16px);
+    color: #2563eb;
+    font-size: 11px;
+}
+
+.supercord-empty {
+    font-size: 13px;
+    color: rgba(165, 196, 238, 0.72);
+    padding: 8px 2px;
+}
+
+.supercord-hidden-duplicate {
+    display: none !important;
+}
+
+/* Clean Info Modal (mini-description + optional looping demo.webm below) */
+.supercord-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(5, 8, 16, 0.74);
+    backdrop-filter: blur(6px);
+}
+
+.supercord-modal {
+    width: min(600px, 100%);
+    max-height: min(86vh, 720px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(22, 30, 48, 0.98) 0%, rgba(14, 18, 28, 0.98) 100%);
+    border: 1px solid rgba(88, 166, 255, 0.44);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(56, 139, 253, 0.18);
+    color: #e6f0ff;
+}
+
+.supercord-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(56, 139, 253, 0.24);
+}
+
+.supercord-modal-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.supercord-modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    margin: 0;
+}
+
+.supercord-modal-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.supercord-modal-body {
+    padding: 18px 20px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.supercord-modal-desc {
+    font-size: 16px;
+    line-height: 1.6;
+    color: rgba(226, 236, 250, 0.96);
+    margin: 0;
+}
+
+.supercord-preview-wrap {
+    width: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(10, 14, 24, 0.92);
+    border: 1px solid rgba(56, 139, 253, 0.28);
+}
+
+.supercord-preview-media {
+    width: 100%;
+    max-height: 360px;
+    object-fit: cover;
+    display: block;
+    cursor: pointer;
+}
+
+.supercord-modal-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.supercord-topic-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(56, 139, 253, 0.12);
+    border: 1px solid rgba(56, 139, 253, 0.22);
+    color: #8cc4ff;
+}
+
+.supercord-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid rgba(56, 139, 253, 0.18);
+    flex-wrap: wrap;
+}
+
+.supercord-modal-footer-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.supercord-close-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: rgba(180, 200, 228, 0.82);
+    font-size: 20px;
+    line-height: 1;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.supercord-close-btn:hover {
+    color: #fff;
+    background: rgba(56, 139, 253, 0.2);
+}
