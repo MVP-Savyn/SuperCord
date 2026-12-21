@@ -14,10 +14,99 @@ const { extractZipSafe } = require("./zip.cjs");
 
 const GITHUB_OWNER = "MVP-Savyn";
 const GITHUB_TOPIC = "supercord-plugin";
+const SUPERCORD_REPO = "MVP-Savyn/SuperCord";
+const SUPERCORD_REPO_URL = `https://github.com/${SUPERCORD_REPO}`;
+const SUPERCORD_PAGES_URL = "https://mvp-savyn.github.io/SuperCord/";
 const DISCOVERY_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const USER_AGENT = "SuperCord-Manager/0.1.0";
+const USER_AGENT = "SuperCord-Manager/0.1.1";
 const MIN_ZIP_BYTES = 1024;
 const MAX_DOWNLOAD_BYTES = 250 * 1024 * 1024; // 250 MB safety ceiling
+
+let cachedSuperCordHomeUrl = null;
+let cachedSuperCordHomeCheckedAt = 0;
+
+async function resolveSuperCordHomeUrl(force = false) {
+    const now = Date.now();
+    if (!force && cachedSuperCordHomeUrl && (now - cachedSuperCordHomeCheckedAt) < DISCOVERY_TTL_MS) {
+        return cachedSuperCordHomeUrl;
+    }
+    const res = await httpsHeadStatus(SUPERCORD_PAGES_URL, 3500);
+    cachedSuperCordHomeUrl = (res.status >= 200 && res.status < 400)
+        ? SUPERCORD_PAGES_URL
+        : SUPERCORD_REPO_URL;
+    cachedSuperCordHomeCheckedAt = now;
+    return cachedSuperCordHomeUrl;
+}
+
+async function checkSuperCordSelfUpdate(currentVersion) {
+    const base = {
+        currentVersion,
+        latestVersion: null,
+        hasUpdate: false,
+        repoUrl: SUPERCORD_REPO_URL,
+        pagesUrl: cachedSuperCordHomeUrl || SUPERCORD_REPO_URL
+    };
+    try {
+        const tag = await getLatestTagFromRedirect(SUPERCORD_REPO);
+        if (!tag) return base;
+        const latestVersion = normalizeVersion(tag);
+        return {
+            ...base,
+            latestVersion,
+            hasUpdate: Boolean(latestVersion && compareSemver(latestVersion, currentVersion) > 0)
+        };
+    } catch {
+        return base;
+    }
+}
+
+function copyDirRecursiveSync(srcDir, dstDir) {
+    fs.mkdirSync(dstDir, { recursive: true });
+    for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+        const srcPath = path.join(srcDir, entry.name);
+        const dstPath = path.join(dstDir, entry.name);
+        if (entry.isDirectory()) copyDirRecursiveSync(srcPath, dstPath);
+        else if (entry.isFile()) fs.copyFileSync(srcPath, dstPath);
+    }
+}
+
+async function selfUpdateSuperCord({ dataDir, currentVersion, log = () => {} }) {
+    const info = await checkSuperCordSelfUpdate(currentVersion);
+    if (!info.hasUpdate || !info.latestVersion) {
+        return { ok: true, updated: false, version: currentVersion };
+    }
+    const assetUrl = `https://github.com/${SUPERCORD_REPO}/releases/latest/download/SuperCord-Addon.zip`;
+    const tmpBase = path.join(dataDir, ".tmp");
+    const zipPath = path.join(tmpBase, `SuperCord-${info.latestVersion}.zip`);
+    const extractDir = path.join(tmpBase, `extract-SuperCord-${Date.now()}`);
+    fs.mkdirSync(tmpBase, { recursive: true });
+    try {
+        log(`Downloading SuperCord v${info.latestVersion} from ${assetUrl}`);
+        await downloadFileHttps(assetUrl, zipPath);
+        extractZipSafe(zipPath, extractDir);
+
+        let rootDir = extractDir;
+        if (!fs.existsSync(path.join(rootDir, "supercord-loader.js"))) {
+            const sub = fs.readdirSync(extractDir, { withFileTypes: true })
+                .find(d => d.isDirectory() && fs.existsSync(path.join(extractDir, d.name, "supercord-loader.js")));
+            if (sub) rootDir = path.join(extractDir, sub.name);
+        }
+        if (!fs.existsSync(path.join(rootDir, "supercord-loader.js")) || !fs.existsSync(path.join(rootDir, "manager", "main.cjs"))) {
+            throw new Error("SuperCord-Addon.zip is missing required core files.");
+        }
+
+        fs.copyFileSync(path.join(rootDir, "supercord-loader.js"), path.join(dataDir, "supercord-loader.js"));
+        if (fs.existsSync(path.join(rootDir, "package.json"))) {
+            fs.copyFileSync(path.join(rootDir, "package.json"), path.join(dataDir, "package.json"));
+        }
+        copyDirRecursiveSync(path.join(rootDir, "manager"), path.join(dataDir, "manager"));
+        log(`Self-updated SuperCord core to v${info.latestVersion}`);
+        return { ok: true, updated: true, version: info.latestVersion };
+    } finally {
+        try { if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath); } catch {}
+        try { if (fs.existsSync(extractDir)) fs.rmSync(extractDir, { recursive: true, force: true }); } catch {}
+    }
+}
 
 function normalizePluginKey(s) {
     return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -937,6 +1026,7 @@ function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPl
         safeModeActive: Boolean(safeModeActive),
         safeModeCount: state?.safeModeCount || 0,
         pendingRestart: Boolean(pendingRestart),
+        autoUpdate: Boolean(state?.autoUpdate),
         installedCount,
         updatesCount,
         lastCheck: catalog?.updatedAt || 0,
@@ -953,18 +1043,105 @@ function registerSuperCordIpc({
     pluginsDir,
     statePath,
     catalogCachePath,
-    version = "0.1.0",
+    version = "0.1.1",
     safeModeActive = false,
     loadedPluginIds = [],
     log = () => {}
 }) {
     let pendingRestart = false;
+    let lastSelfUpdate = {
+        currentVersion: version,
+        latestVersion: null,
+        hasUpdate: false,
+        repoUrl: SUPERCORD_REPO_URL,
+        pagesUrl: cachedSuperCordHomeUrl || SUPERCORD_REPO_URL
+    };
+    let lastHomeUrl = cachedSuperCordHomeUrl || SUPERCORD_REPO_URL;
+    let autoUpdatedThisRun = false;
+    let updateAllInFlight = null;
 
     const getSnapshot = (catalogOverride = null) => {
-        const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0 });
+        const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, autoUpdate: false });
         const catalog = catalogOverride || readJsonSafe(catalogCachePath, { items: [], updatedAt: 0 });
         const externals = detectExternalPlugins(dataDir);
-        return mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPluginIds, pendingRestart, externals);
+        const snap = mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPluginIds, pendingRestart, externals);
+        return {
+            ...snap,
+            homeUrl: lastHomeUrl || SUPERCORD_REPO_URL,
+            selfUpdate: {
+                ...lastSelfUpdate,
+                pagesUrl: lastHomeUrl || SUPERCORD_REPO_URL
+            },
+            autoUpdatedThisRun
+        };
+    };
+
+    const runUpdateAll = async () => {
+        if (updateAllInFlight) return updateAllInFlight;
+        updateAllInFlight = (async () => {
+            const snapBefore = getSnapshot();
+            const updatedPlugins = [];
+            const errors = [];
+            let updatedSelf = false;
+
+            const outdated = (snapBefore.plugins || []).filter(p => p.hasUpdate && p.latestVersion);
+            for (const plugin of outdated) {
+                try {
+                    const res = await installOrUpdatePlugin({
+                        pluginId: plugin.id,
+                        dataDir,
+                        pluginsDir,
+                        statePath,
+                        catalogCachePath,
+                        log
+                    });
+                    if (res?.ok) {
+                        updatedPlugins.push(plugin.id);
+                        pendingRestart = true;
+                    }
+                } catch (err) {
+                    const msg = err?.message || String(err);
+                    log(`ERROR auto/batch update ${plugin.id}: ${msg}`);
+                    errors.push(`${plugin.name || plugin.id}: ${msg}`);
+                }
+            }
+
+            if (lastSelfUpdate?.hasUpdate) {
+                try {
+                    const selfRes = await selfUpdateSuperCord({ dataDir, currentVersion: version, log });
+                    if (selfRes?.updated) {
+                        updatedSelf = true;
+                        pendingRestart = true;
+                        lastSelfUpdate = {
+                            ...lastSelfUpdate,
+                            currentVersion: selfRes.version,
+                            hasUpdate: false
+                        };
+                    }
+                } catch (err) {
+                    const msg = err?.message || String(err);
+                    log(`ERROR self-update SuperCord: ${msg}`);
+                    errors.push(`SuperCord: ${msg}`);
+                }
+            }
+
+            if (updatedPlugins.length > 0 || updatedSelf) {
+                autoUpdatedThisRun = true;
+            }
+            return {
+                ok: errors.length === 0,
+                updatedPlugins,
+                updatedSelf,
+                errors,
+                pendingRestart,
+                state: getSnapshot()
+            };
+        })();
+        try {
+            return await updateAllInFlight;
+        } finally {
+            updateAllInFlight = null;
+        }
     };
 
     const safeHandle = (channel, fn) => {
@@ -976,8 +1153,40 @@ function registerSuperCordIpc({
 
     safeHandle("SuperCord_CheckUpdates", async (_event, opts) => {
         const force = Boolean(opts?.force);
-        const catalog = await discoverPlugins({ catalogCachePath, force, log });
-        return getSnapshot(catalog);
+        const [catalog, homeUrl, selfUpd] = await Promise.all([
+            discoverPlugins({ catalogCachePath, force, log }),
+            resolveSuperCordHomeUrl(force).catch(() => SUPERCORD_REPO_URL),
+            checkSuperCordSelfUpdate(version)
+        ]);
+        lastHomeUrl = homeUrl || SUPERCORD_REPO_URL;
+        lastSelfUpdate = { ...selfUpd, pagesUrl: lastHomeUrl };
+
+        const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, autoUpdate: false });
+        const snap = getSnapshot(catalog);
+        const hasAnyUpdate = snap.updatesCount > 0 || Boolean(lastSelfUpdate.hasUpdate);
+        if (state?.autoUpdate && hasAnyUpdate && !opts?.skipAutoApply) {
+            log("autoUpdate is enabled — applying available updates in background.");
+            const autoRes = await runUpdateAll();
+            return autoRes.state;
+        }
+        return snap;
+    });
+
+    safeHandle("SuperCord_UpdateAll", async () => {
+        try {
+            return await runUpdateAll();
+        } catch (err) {
+            log(`ERROR UpdateAll: ${err?.stack || err}`);
+            return { ok: false, updatedPlugins: [], updatedSelf: false, errors: [err?.message || String(err)], pendingRestart, state: getSnapshot() };
+        }
+    });
+
+    safeHandle("SuperCord_SetAutoUpdate", async (_event, enabled) => {
+        const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, autoUpdate: false });
+        state.autoUpdate = Boolean(enabled);
+        writeJsonAtomic(statePath, state);
+        log(`autoUpdate set to ${state.autoUpdate}`);
+        return { ok: true, autoUpdate: state.autoUpdate, state: getSnapshot() };
     });
 
     const handleInstallOrUpdate = async (_event, pluginId) => {

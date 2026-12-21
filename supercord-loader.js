@@ -86,6 +86,7 @@ function defaultState() {
         safeModeCount: 0,
         lastBootTs: 0,
         lastCleanBootTs: 0,
+        autoUpdate: false,
         plugins: {}
     };
 }
@@ -549,9 +550,10 @@ function setupSuperCordHooks(state, safeModeActive, targetPatcher) {
     const ipcPluginMappings = {};
     const preloadEntries = [];
     const mergedCsp = globalThis.__CINEMACORD_CSP_POLICIES__ || (globalThis.__CINEMACORD_CSP_POLICIES__ = {});
-    // Allow plugin preview GIFs / looping MP4 / WebM videos inside the SuperCord details modal
+    // Allow plugin preview GIFs / looping MP4 / WebM videos and GitHub avatar
     mergeCspPolicies(mergedCsp, {
         "https://raw.githubusercontent.com": ["img-src", "media-src"],
+        "https://avatars.githubusercontent.com": ["img-src"],
         "https://*.github.io": ["img-src", "media-src"],
         "https://github.com": ["img-src", "media-src"]
     });

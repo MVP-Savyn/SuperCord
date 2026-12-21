@@ -1,6 +1,6 @@
 {
   "name": "supercord",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lightweight non-destructive multi-plugin loader and GitHub updater for Vencord and Equicord",
   "main": "supercord-loader.js",
   "license": "GPL-3.0",

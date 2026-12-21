@@ -15,10 +15,14 @@
 
     const SECTION_ID = "supercord-plugins-section";
     const MODAL_ID = "supercord-info-modal";
+    const TOAST_ID = "supercord-update-toast";
     const HIDDEN_CLASS = "supercord-hidden-duplicate";
     const LANG_STORAGE_KEY = "supercord_ui_lang";
     const AUTHOR_NAME = "Savin";
     const AUTHOR_GITHUB_URL = "https://github.com/MVP-Savyn";
+    const AUTHOR_AVATAR_URL = "https://github.com/MVP-Savyn.png?size=64";
+    const SUPERCORD_REPO_URL = "https://github.com/MVP-Savyn/SuperCord";
+    const TOAST_DURATION_MS = 10_000;
 
     const LANGS = [
         { code: "es", label: "Español" },
@@ -54,7 +58,18 @@
             closeTip: "Cerrar (Esc)",
             authorTip: "Ver perfil de Savin en GitHub",
             noSettingsErr: "Activa el plugin y reinicia Discord para abrir sus ajustes nativos.",
-            noReleaseTip: "Este repositorio no tiene release publicada"
+            noReleaseTip: "Este repositorio no tiene release publicada",
+            autoUpdateOn: "Auto-actualizar plugins y SuperCord: Activado",
+            autoUpdateOff: "Auto-actualizar plugins y SuperCord: Desactivado",
+            autoUpdateLabel: "Auto",
+            supercordPagesTip: "Abrir web de SuperCord (o repositorio en GitHub)",
+            toastUpdateTitle: (n) => `${n} actualización${n === 1 ? "" : "es"} disponible${n === 1 ? "" : "s"}`,
+            toastUpdateDesc: "Haz clic para actualizar todo y reiniciar Discord",
+            toastUpdatingTitle: "Actualizando SuperCord...",
+            toastUpdatingDesc: "Instalando las últimas versiones y reiniciando...",
+            toastRestartTitle: "Actualizaciones instaladas",
+            toastRestartDesc: "Haz clic para reiniciar Discord y aplicarlas",
+            toastErrorTitle: "Error al actualizar"
         },
         en: {
             installed: (n) => `${n} installed`,
@@ -82,7 +97,18 @@
             closeTip: "Close (Esc)",
             authorTip: "View Savin's GitHub profile",
             noSettingsErr: "Enable the plugin and restart Discord to open its native settings.",
-            noReleaseTip: "This repository has no published release"
+            noReleaseTip: "This repository has no published release",
+            autoUpdateOn: "Auto-update plugins & SuperCord: On",
+            autoUpdateOff: "Auto-update plugins & SuperCord: Off",
+            autoUpdateLabel: "Auto",
+            supercordPagesTip: "Open SuperCord page (or GitHub repo)",
+            toastUpdateTitle: (n) => `${n} update${n === 1 ? "" : "s"} available`,
+            toastUpdateDesc: "Click to update all and restart Discord",
+            toastUpdatingTitle: "Updating SuperCord...",
+            toastUpdatingDesc: "Installing latest versions and restarting...",
+            toastRestartTitle: "Updates installed",
+            toastRestartDesc: "Click to restart Discord and apply them",
+            toastErrorTitle: "Update error"
         },
         pt: {
             installed: (n) => `${n} instalado${n === 1 ? "" : "s"}`,
@@ -110,7 +136,18 @@
             closeTip: "Fechar (Esc)",
             authorTip: "Ver perfil de Savin no GitHub",
             noSettingsErr: "Ative o plugin e reinicie o Discord para abrir as configurações nativas.",
-            noReleaseTip: "Este repositório não tem release publicada"
+            noReleaseTip: "Este repositório não tem release publicada",
+            autoUpdateOn: "Atualizar plugins e SuperCord automaticamente: Ligado",
+            autoUpdateOff: "Atualizar plugins e SuperCord automaticamente: Desligado",
+            autoUpdateLabel: "Auto",
+            supercordPagesTip: "Abrir página do SuperCord (ou repositório no GitHub)",
+            toastUpdateTitle: (n) => `${n} atualizaç${n === 1 ? "ão disponível" : "ões disponíveis"}`,
+            toastUpdateDesc: "Clique para atualizar tudo e reiniciar o Discord",
+            toastUpdatingTitle: "Atualizando o SuperCord...",
+            toastUpdatingDesc: "Instalando as últimas versões e reiniciando...",
+            toastRestartTitle: "Atualizações instaladas",
+            toastRestartDesc: "Clique para reiniciar o Discord e aplicar",
+            toastErrorTitle: "Erro ao atualizar"
         },
         fr: {
             installed: (n) => `${n} installé${n === 1 ? "" : "s"}`,
@@ -138,7 +175,18 @@
             closeTip: "Fermer (Échap)",
             authorTip: "Voir le profil GitHub de Savin",
             noSettingsErr: "Activez le plugin et redémarrez Discord pour ouvrir ses paramètres natifs.",
-            noReleaseTip: "Ce dépôt n'a aucune release publiée"
+            noReleaseTip: "Ce dépôt n'a aucune release publiée",
+            autoUpdateOn: "Mise à jour auto des plugins et SuperCord : Activée",
+            autoUpdateOff: "Mise à jour auto des plugins et SuperCord : Désactivée",
+            autoUpdateLabel: "Auto",
+            supercordPagesTip: "Ouvrir la page SuperCord (ou dépôt GitHub)",
+            toastUpdateTitle: (n) => `${n} mise${n === 1 ? "" : "s"} à jour disponible${n === 1 ? "" : "s"}`,
+            toastUpdateDesc: "Cliquez pour tout mettre à jour et redémarrer Discord",
+            toastUpdatingTitle: "Mise à jour de SuperCord...",
+            toastUpdatingDesc: "Installation des dernières versions et redémarrage...",
+            toastRestartTitle: "Mises à jour installées",
+            toastRestartDesc: "Cliquez pour redémarrer Discord et appliquer",
+            toastErrorTitle: "Erreur de mise à jour"
         }
     };
 
@@ -305,14 +353,14 @@
     }
 
     const bootstrap = window.__SUPERCORD_BOOTSTRAP__ || {
-        version: "0.1.0",
+        version: "0.1.1",
         safeModeActive: false,
         safeModeCount: 0,
         loadedPlugins: []
     };
 
     const uiState = {
-        version: bootstrap.version || "0.1.0",
+        version: bootstrap.version || "0.1.1",
         lang: detectInitialLang(),
         langMenuOpen: false,
         safeModeActive: Boolean(bootstrap.safeModeActive),
@@ -338,6 +386,11 @@
             lastError: p.lastError || null
         })),
         checking: false,
+        updatingAll: false,
+        autoUpdate: false,
+        homeUrl: SUPERCORD_REPO_URL,
+        selfUpdate: { hasUpdate: false, latestVersion: null, pagesUrl: SUPERCORD_REPO_URL },
+        autoUpdatedThisRun: false,
         pendingRestart: false,
         busyPlugins: {},
         pluginErrors: {},
@@ -350,6 +403,8 @@
     let hasFetchedInitialState = false;
     let activeEscHandler = null;
     let activeModalPlugin = null;
+    let lastShownToastKey = "";
+    let activeToastTimer = null;
 
     function tr() {
         return UI_STRINGS[uiState.lang] || UI_STRINGS.es;
@@ -1058,18 +1113,74 @@
         left.className = "supercord-header-left";
         const bar = document.createElement("span");
         bar.className = "supercord-accent-bar";
+
+        const avatar = document.createElement("img");
+        avatar.className = "supercord-avatar";
+        avatar.src = AUTHOR_AVATAR_URL;
+        avatar.alt = AUTHOR_NAME;
+        avatar.title = t.authorTip;
+        avatar.addEventListener("error", () => avatar.remove());
+        avatar.addEventListener("click", () => getNativeBridge()?.openExternal(AUTHOR_GITHUB_URL));
+
         const title = document.createElement("span");
         title.className = "supercord-title";
         title.textContent = "SuperCord";
+
+        const verPill = document.createElement("span");
+        verPill.className = uiState.selfUpdate?.hasUpdate
+            ? "supercord-version-pill supercord-version-pill-update"
+            : "supercord-version-pill";
+        verPill.textContent = uiState.selfUpdate?.hasUpdate && uiState.selfUpdate?.latestVersion
+            ? `v${uiState.version} → v${uiState.selfUpdate.latestVersion}`
+            : `v${uiState.version}`;
+
         const meta = document.createElement("span");
         meta.className = "supercord-meta";
+        const totalUpd = updatesCount + (uiState.selfUpdate?.hasUpdate ? 1 : 0);
         meta.textContent = t.installed(installedCount) +
-            (updatesCount > 0 ? ` · ${t.updates(updatesCount)}` : "");
-        left.append(bar, title, meta);
+            (totalUpd > 0 ? ` · ${t.updates(totalUpd)}` : "");
+        left.append(bar, avatar, title, verPill, meta);
 
         const right = document.createElement("div");
         right.className = "supercord-header-right";
-        right.appendChild(createLangSwitcher());
+
+        const autoBtn = document.createElement("button");
+        autoBtn.type = "button";
+        autoBtn.className = "supercord-autoupdate-btn" + (uiState.autoUpdate ? " supercord-autoupdate-on" : "");
+        autoBtn.setAttribute("role", "switch");
+        autoBtn.setAttribute("aria-checked", uiState.autoUpdate ? "true" : "false");
+        autoBtn.title = uiState.autoUpdate ? t.autoUpdateOn : t.autoUpdateOff;
+        autoBtn.setAttribute("aria-label", autoBtn.title);
+        autoBtn.disabled = !getNativeBridge();
+        const autoDot = document.createElement("span");
+        autoDot.className = "supercord-autoupdate-dot";
+        const autoLbl = document.createElement("span");
+        autoLbl.textContent = t.autoUpdateLabel;
+        autoBtn.append(autoDot, autoLbl);
+        autoBtn.addEventListener("click", async () => {
+            const bridge = getNativeBridge();
+            if (!bridge?.setAutoUpdate) return;
+            const next = !uiState.autoUpdate;
+            uiState.autoUpdate = next;
+            scheduleSync();
+            try {
+                const res = await bridge.setAutoUpdate(next);
+                if (res?.state) applyRemoteState(res.state);
+                if (next) void runCheckUpdates(true);
+            } catch {}
+        });
+
+        const pagesBtn = document.createElement("button");
+        pagesBtn.type = "button";
+        pagesBtn.className = "supercord-icon-btn supercord-icon-btn-bordered supercord-icon-btn-pages";
+        pagesBtn.style.width = "26px";
+        pagesBtn.style.height = "26px";
+        pagesBtn.title = t.supercordPagesTip;
+        pagesBtn.setAttribute("aria-label", t.supercordPagesTip);
+        pagesBtn.appendChild(createSvgIcon("pages"));
+        pagesBtn.addEventListener("click", () => {
+            getNativeBridge()?.openExternal(uiState.homeUrl || SUPERCORD_REPO_URL);
+        });
 
         const checkBtn = document.createElement("button");
         checkBtn.type = "button";
@@ -1082,11 +1193,7 @@
         checkBtn.appendChild(createSvgIcon("refresh"));
         checkBtn.addEventListener("click", () => runCheckUpdates(true));
 
-        const verPill = document.createElement("span");
-        verPill.className = "supercord-version-pill";
-        verPill.textContent = `v${uiState.version}`;
-
-        right.append(checkBtn, verPill);
+        right.append(autoBtn, pagesBtn, checkBtn);
         header.append(left, right);
         sectionEl.appendChild(header);
 
@@ -1311,10 +1418,157 @@
         sectionEl.appendChild(grid);
     }
 
-    function applyRemoteState(data) {
+    function dismissUpdateToast() {
+        if (activeToastTimer) {
+            clearTimeout(activeToastTimer);
+            activeToastTimer = null;
+        }
+        const existing = document.getElementById(TOAST_ID);
+        if (existing) existing.remove();
+    }
+
+    function showUpdateToast({ mode, count = 0, errorText = "" }) {
+        dismissUpdateToast();
+        if (!document.body) return;
+        const t = tr();
+
+        const toast = document.createElement("div");
+        toast.id = TOAST_ID;
+        toast.className = "supercord-toast" + (mode === "error" ? " supercord-toast-error" : "");
+        toast.setAttribute("role", "status");
+
+        const iconWrap = document.createElement("div");
+        iconWrap.className = "supercord-toast-icon" + (mode === "updating" ? " supercord-spin" : "");
+        iconWrap.appendChild(createSvgIcon(mode === "updating" ? "refresh" : "update"));
+
+        const content = document.createElement("div");
+        content.className = "supercord-toast-content";
+        const titleEl = document.createElement("div");
+        titleEl.className = "supercord-toast-title";
+        const descEl = document.createElement("div");
+        descEl.className = "supercord-toast-desc";
+
+        if (mode === "updating") {
+            titleEl.textContent = t.toastUpdatingTitle;
+            descEl.textContent = t.toastUpdatingDesc;
+        } else if (mode === "restart") {
+            titleEl.textContent = t.toastRestartTitle;
+            descEl.textContent = t.toastRestartDesc;
+        } else if (mode === "error") {
+            titleEl.textContent = t.toastErrorTitle;
+            descEl.textContent = errorText || "";
+        } else {
+            titleEl.textContent = t.toastUpdateTitle(count);
+            descEl.textContent = t.toastUpdateDesc;
+        }
+        content.append(titleEl, descEl);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "supercord-toast-close";
+        closeBtn.textContent = "×";
+        closeBtn.title = t.closeTip;
+        closeBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            dismissUpdateToast();
+        });
+
+        toast.append(iconWrap, content, closeBtn);
+
+        let progressBar = null;
+        if (mode !== "updating") {
+            progressBar = document.createElement("div");
+            progressBar.className = "supercord-toast-progress";
+            progressBar.style.animationDuration = `${TOAST_DURATION_MS}ms`;
+            toast.appendChild(progressBar);
+        }
+
+        if (mode === "available" || mode === "restart") {
+            toast.addEventListener("click", async () => {
+                const bridge = getNativeBridge();
+                if (!bridge || uiState.updatingAll) return;
+                if (mode === "restart") {
+                    await bridge.restartDiscord?.();
+                    return;
+                }
+                uiState.updatingAll = true;
+                showUpdateToast({ mode: "updating" });
+                try {
+                    const res = await bridge.updateAll?.();
+                    if (res?.state) applyRemoteState(res.state);
+                    if (res && res.ok) {
+                        await bridge.restartDiscord?.();
+                    } else {
+                        const errMsg = Array.isArray(res?.errors) && res.errors.length
+                            ? res.errors.join(" · ")
+                            : "Update failed";
+                        showUpdateToast({ mode: "error", errorText: errMsg });
+                    }
+                } catch (err) {
+                    showUpdateToast({ mode: "error", errorText: err?.message || String(err) });
+                } finally {
+                    uiState.updatingAll = false;
+                }
+            });
+        }
+
+        document.body.appendChild(toast);
+
+        if (mode !== "updating") {
+            let remaining = TOAST_DURATION_MS;
+            let startedAt = Date.now();
+            const scheduleDismiss = () => {
+                if (activeToastTimer) clearTimeout(activeToastTimer);
+                startedAt = Date.now();
+                activeToastTimer = setTimeout(dismissUpdateToast, remaining);
+            };
+            toast.addEventListener("mouseenter", () => {
+                if (activeToastTimer) {
+                    clearTimeout(activeToastTimer);
+                    activeToastTimer = null;
+                    remaining = Math.max(800, remaining - (Date.now() - startedAt));
+                }
+                if (progressBar) progressBar.style.animationPlayState = "paused";
+            });
+            toast.addEventListener("mouseleave", () => {
+                if (progressBar) progressBar.style.animationPlayState = "running";
+                scheduleDismiss();
+            });
+            scheduleDismiss();
+        }
+    }
+
+    function maybeNotifyUpdates(forceShow = false) {
+        const outdatedPlugins = uiState.plugins.filter(p => p.hasUpdate);
+        const selfUpd = Boolean(uiState.selfUpdate?.hasUpdate);
+        const total = outdatedPlugins.length + (selfUpd ? 1 : 0);
+
+        if (uiState.autoUpdatedThisRun && uiState.pendingRestart) {
+            const key = `restart:${total}:${uiState.plugins.map(p => `${p.id}@${p.installedVersion}`).join(",")}`;
+            if (forceShow || key !== lastShownToastKey) {
+                lastShownToastKey = key;
+                showUpdateToast({ mode: "restart" });
+            }
+            return;
+        }
+
+        if (total > 0) {
+            const key = `upd:${selfUpd ? uiState.selfUpdate.latestVersion : ""}:${outdatedPlugins.map(p => `${p.id}@${p.latestVersion}`).join(",")}`;
+            if (forceShow || key !== lastShownToastKey) {
+                lastShownToastKey = key;
+                showUpdateToast({ mode: "available", count: total });
+            }
+        }
+    }
+
+    function applyRemoteState(data, opts = {}) {
         if (!data || typeof data !== "object") return;
         if (data.version) uiState.version = data.version;
         uiState.safeModeActive = Boolean(data.safeModeActive);
+        if (typeof data.autoUpdate === "boolean") uiState.autoUpdate = data.autoUpdate;
+        if (data.homeUrl) uiState.homeUrl = data.homeUrl;
+        if (data.selfUpdate) uiState.selfUpdate = data.selfUpdate;
+        if (typeof data.autoUpdatedThisRun === "boolean") uiState.autoUpdatedThisRun = data.autoUpdatedThisRun;
         if (typeof data.pendingRestart === "boolean") uiState.pendingRestart = data.pendingRestart;
         if (Array.isArray(data.plugins)) {
             uiState.plugins = data.plugins;
@@ -1322,6 +1576,7 @@
         uiState.lastError = data.error || null;
         normalizeEcosystemAuthors();
         scheduleSync();
+        if (opts.notify) maybeNotifyUpdates(Boolean(opts.forceNotify));
     }
 
     async function runPluginAction(pluginId, action) {
@@ -1356,7 +1611,7 @@
             const st = await bridge.getState();
             applyRemoteState(st);
             const discovered = await bridge.checkUpdates({ force: false });
-            applyRemoteState(discovered);
+            applyRemoteState(discovered, { notify: true });
         } catch {}
     }
 
@@ -1367,7 +1622,7 @@
         scheduleSync();
         try {
             const data = await bridge.checkUpdates({ force: Boolean(force) });
-            applyRemoteState(data);
+            applyRemoteState(data, { notify: true, forceNotify: Boolean(force) });
         } catch (err) {
             uiState.lastError = err?.message || String(err);
         } finally {
@@ -1447,6 +1702,9 @@
                 scheduleSync();
             }, { once: true });
         }
+        // Check for updates in the background shortly after Discord starts so the
+        // 10s bottom-right notification & auto-update work even without opening Plugins.
+        setTimeout(() => { void refreshInitialState(); }, 3000);
         console.log(`[SuperCord Manager] UI v${uiState.version} (${uiState.lang}) inicializada.`);
     }
 
