@@ -11,6 +11,9 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { app, ipcMain, session } = electron;
+const rawFs = (() => {
+    try { return require("original-fs"); } catch { return fs; }
+})();
 const SUPERCORD_DIR = __dirname;
 const SUPERCORD_VERSION = (() => {
     try {
@@ -281,9 +284,9 @@ function buildInjectorAsarBuffer(targetJsPath) {
 
 function isSuperCordShimAsar(asarPath) {
     try {
-        const st = fs.statSync(asarPath);
+        const st = rawFs.statSync(asarPath);
         if (st.size > 524288) return false;
-        const raw = fs.readFileSync(asarPath, "utf8");
+        const raw = rawFs.readFileSync(asarPath, "utf8");
         return raw.includes("supercord-loader.js");
     } catch {
         return false;
@@ -336,15 +339,15 @@ function ensureDiscordShimsCurrent() {
         for (const res of resourcesDirs) {
             const appAsar = path.join(res, "app.asar");
             const origAsar = path.join(res, "_app.asar");
-            if (!fs.existsSync(appAsar) || isSuperCordShimAsar(appAsar)) continue;
+            if (!rawFs.existsSync(appAsar) || isSuperCordShimAsar(appAsar)) continue;
 
             // Only auto-repair if this folder looks like a fresh vanilla Discord update (> 512 KB)
             // OR an unchained Vencord/Equicord shim while our target.json is already configured
             if (!fs.existsSync(TARGET_CONFIG_PATH)) continue;
-            const st = fs.statSync(appAsar);
-            if (st.size > 524288 && !fs.existsSync(origAsar)) {
-                fs.renameSync(appAsar, origAsar);
-            } else if (fs.existsSync(origAsar) && st.size <= 524288) {
+            const st = rawFs.statSync(appAsar);
+            if (st.size > 524288 && !rawFs.existsSync(origAsar)) {
+                rawFs.renameSync(appAsar, origAsar);
+            } else if (rawFs.existsSync(origAsar) && st.size <= 524288) {
                 // Already backed up; only overwrite if it's not already pointing to SuperCord
             } else {
                 continue;
@@ -353,7 +356,7 @@ function ensureDiscordShimsCurrent() {
             if (fs.existsSync(appDir)) {
                 try { fs.rmSync(appDir, { recursive: true, force: true }); } catch {}
             }
-            fs.writeFileSync(appAsar, buildInjectorAsarBuffer(loaderPath));
+            rawFs.writeFileSync(appAsar, buildInjectorAsarBuffer(loaderPath));
             repaired++;
             logRuntime(`Self-healed Discord update shim at ${res}`);
         }

@@ -137,8 +137,6 @@ detect_patcher() {
     done
     for p in \
         "$USER_HOME/Library/Application Support/DiscordP2P/bundles/addon-dist/chain-loader.js" \
-        "$USER_HOME/Library/Application Support/Vencord/vencord.asar" \
-        "$USER_HOME/Library/Application Support/Vencord/desktop.asar" \
         "$USER_HOME/Library/Application Support/Vencord/dist/patcher.js" \
         "$USER_HOME/Library/Application Support/Vencord/dist/desktop/patcher.js" \
         "$USER_HOME/Library/Application Support/Equicord/equicord.asar" \
@@ -174,36 +172,24 @@ install_equicord() {
 
 install_vencord() {
     local base="$USER_HOME/Library/Application Support/Vencord"
-    local dest_asar="$base/vencord.asar"
-    local tmp_asar="$base/vencord.asar.tmp"
-    mkdir -p "$base"
-    # Prefer official desktop.asar so modern Vencord never hits the migrateLegacyToAsar stub
-    if curl -fsSL -o "$tmp_asar" "https://github.com/Vendicated/Vencord/releases/latest/download/desktop.asar"; then
-        local sz
-        sz="$(stat -f '%z' "$tmp_asar" 2>/dev/null || echo 0)"
-        if [ "$sz" -ge 65536 ]; then
-            mv -f "$tmp_asar" "$dest_asar"
-            chown -R "$CONSOLE_USER:staff" "$base"
-            chmod 644 "$dest_asar"
-            log_msg "Installed Vencord desktop.asar -> $dest_asar ($sz bytes)"
-            echo "$dest_asar"
-            return 0
-        fi
-        rm -f "$tmp_asar"
-    fi
-    # Fallback to dist/ bundle if desktop.asar is unavailable and not a stub
     local dest_dist="$base/dist"
     mkdir -p "$dest_dist"
+    # Remove stale legacy vencord.asar (its patcher lacks VencordPreloadGetRendererJs and hangs Discord!)
+    rm -f "$base/vencord.asar" "$base/desktop.asar"
     local base_url="https://github.com/Vendicated/Vencord/releases/latest/download"
     for f in patcher.js preload.js renderer.js renderer.css; do
-        curl -fsSL -o "$dest_dist/$f" "$base_url/$f"
+        curl -fsSL -o "$dest_dist/$f" "$base_url/$f" || {
+            log_msg "ERROR failed downloading Vencord $f"
+            return 1
+        }
     done
     printf '{}' > "$dest_dist/package.json"
     if grep -q "migrateLegacyToAsar" "$dest_dist/patcher.js" 2>/dev/null; then
-        log_msg "ERROR Vencord dist/patcher.js is a stub and desktop.asar failed"
+        log_msg "ERROR Vencord dist/patcher.js unexpectedly contains migrateLegacyToAsar"
         return 1
     fi
     chown -R "$CONSOLE_USER:staff" "$base"
+    chmod 644 "$dest_dist/"* 2>/dev/null || true
     log_msg "Installed Vencord dist -> $dest_dist/patcher.js"
     echo "$dest_dist/patcher.js"
 }
@@ -270,8 +256,17 @@ with open(asar_path, "wb") as f:
 PY
 }
 
+RELAUNCH_APPS=()
 for app in "${DISCORD_APPS[@]:-}"; do
     [ -n "$app" ] || continue
+    APP_BASENAME="$(basename "$app" .app)"
+    if pgrep -f "$app/Contents/MacOS/" >/dev/null 2>&1 || pgrep -x "$APP_BASENAME" >/dev/null 2>&1; then
+        RELAUNCH_APPS+=("$APP_BASENAME")
+        sudo -u "$CONSOLE_USER" osascript -e "tell application \"$APP_BASENAME\" to quit" >/dev/null 2>&1 || true
+        sleep 1
+        pkill -f "$app/Contents/MacOS/" >/dev/null 2>&1 || true
+        pkill -x "$APP_BASENAME" >/dev/null 2>&1 || true
+    fi
     RES_DIR="$app/Contents/Resources"
     if [ -f "$RES_DIR/app.asar" ]; then
         ASAR_SIZE="$(stat -f '%z' "$RES_DIR/app.asar" 2>/dev/null || echo 0)"
@@ -285,5 +280,12 @@ for app in "${DISCORD_APPS[@]:-}"; do
     chown -R "$CONSOLE_USER:staff" "$RES_DIR" 2>/dev/null || true
     log_msg "Chained SuperCord in $app"
 done
+
+if [ "${#RELAUNCH_APPS[@]}" -gt 0 ]; then
+    sleep 1
+    for name in "${RELAUNCH_APPS[@]}"; do
+        sudo -u "$CONSOLE_USER" open -a "$name" >/dev/null 2>&1 || true
+    done
+fi
 
 exit 0
