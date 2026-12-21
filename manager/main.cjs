@@ -1016,10 +1016,15 @@ function registerSuperCordIpc({
         const safeId = sanitizePluginId(pluginId);
         if (!safeId) return { ok: false, error: "Invalid pluginId" };
         const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0 });
-        if (!state.plugins[safeId]) return { ok: false, error: "Plugin not installed" };
-        state.plugins[safeId].enabled = Boolean(enabled);
+        if (!state.plugins || typeof state.plugins !== "object") state.plugins = {};
+        const targetNorm = normalizePluginKey(safeId);
+        const resolvedKey = state.plugins[safeId]
+            ? safeId
+            : Object.keys(state.plugins).find(k => normalizePluginKey(k) === targetNorm);
+        if (!resolvedKey) return { ok: false, error: "Plugin not installed" };
+        state.plugins[resolvedKey].enabled = Boolean(enabled);
         writeJsonAtomic(statePath, state);
-        return { ok: true, id: safeId, enabled: Boolean(enabled) };
+        return { ok: true, id: resolvedKey, enabled: Boolean(enabled) };
     });
 
     safeHandle("SuperCord_ClearSafeMode", async () => {

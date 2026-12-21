@@ -14,7 +14,8 @@ param(
     [switch]$SkipClientDownload,
     [switch]$RepairShims,
     [switch]$Uninstall,
-    [switch]$RestartDiscord
+    [switch]$RestartDiscord,
+    [string]$LogFile = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,6 +28,132 @@ $LoaderPath = Join-Path $DataDir "supercord-loader.js"
 $LegacyCinemaCordDir = Join-Path $env:LOCALAPPDATA "CinemaCord"
 $LegacyCinemaCordDist = Join-Path $LegacyCinemaCordDir "addon-dist"
 $DiscordFlavors = @("Discord", "DiscordPTB", "DiscordCanary")
+
+if (-not $LogFile) {
+    $LogFile = Join-Path $DataDir "install.log"
+}
+$script:ActiveLogFile = $LogFile
+$script:LogFallbackFile = Join-Path ([System.IO.Path]::GetTempPath()) "SuperCord-install.log"
+
+function Write-Log([string]$Message, [string]$Level = "INFO") {
+    $ts = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss.fff")
+    $line = "[$ts] [$Level] $Message"
+    Write-Host "[SuperCord] $Message"
+    foreach ($target in @($script:ActiveLogFile, $script:LogFallbackFile)) {
+        if (-not $target) { continue }
+        try {
+            $dir = Split-Path -Parent $target
+            if ($dir -and -not (Test-Path $dir)) {
+                New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            }
+            if ((Test-Path $target) -and ((Get-Item $target -ErrorAction SilentlyContinue).Length -gt 524288)) {
+                $bak = "$target.old"
+                Move-Item -Path $target -Destination $bak -Force -ErrorAction SilentlyContinue
+            }
+            [System.IO.File]::AppendAllText($target, $line + "`r`n", $Utf8NoBom)
+            # Once primary log is writable, stop duplicating to temp fallback
+            if ($target -eq $script:ActiveLogFile) { break }
+        } catch {}
+    }
+}
+
+function ConvertTo-SafeVersion([string]$AppDirName) {
+    $raw = $AppDirName -replace '^app-', ''
+    try {
+        return [version]$raw
+    } catch {
+        return [version]"0.0.0"
+    }
+}
+
+function Log-EnvironmentSnapshot {
+    Write-Log "============================================================"
+    Write-Log "SuperCord Installer Run (Mode=$Mode, SkipClientDownload=$SkipClientDownload, RepairShims=$RepairShims, Uninstall=$Uninstall, RestartDiscord=$RestartDiscord)"
+    Write-Log "SourceDir=$SourceDir"
+    Write-Log "DataDir=$DataDir | LogFile=$script:ActiveLogFile"
+    Write-Log "USERPROFILE=$env:USERPROFILE | LOCALAPPDATA=$env:LOCALAPPDATA | APPDATA=$env:APPDATA | TEMP=$env:TEMP"
+    Write-Log "OS=$([System.Environment]::OSVersion.VersionString) | 64BitOS=$([System.Environment]::Is64BitOperatingSystem) | PS=$($PSVersionTable.PSVersion)"
+    try {
+        $id = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object System.Security.Principal.WindowsPrincipal($id)
+        $isAdmin = $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+        Write-Log "User=$($id.Name) | IsAdmin=$isAdmin"
+    } catch {}
+    if ($DataDir -match '[^\x00-\x7F]') {
+        Write-Log "NOTE: LOCALAPPDATA contains non-ASCII characters (Unicode path): $DataDir" "WARN"
+    }
+    if ($env:APPDATA -match '[^\x00-\x7F]') {
+        Write-Log "NOTE: APPDATA contains non-ASCII characters (Unicode path): $env:APPDATA" "WARN"
+    }
+}
+
+function Log-CandidatePatchers {
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "DiscordP2P\bundles\addon-dist\chain-loader.js"),
+        (Join-Path $env:APPDATA "Equicord\equicord.asar"),
+        (Join-Path $env:APPDATA "Equicord\desktop.asar"),
+        (Join-Path $env:APPDATA "Equicord\dist\desktop\patcher.js"),
+        (Join-Path $env:APPDATA "Equicord\dist\patcher.js"),
+        (Join-Path $env:APPDATA "Vencord\dist\patcher.js"),
+        (Join-Path $env:APPDATA "Vencord\dist\desktop\patcher.js"),
+        (Join-Path $env:APPDATA "Vencord\vencord.asar"),
+        (Join-Path $env:APPDATA "Vencord\desktop.asar"),
+        (Join-Path $env:LOCALAPPDATA "Vencord\dist\patcher.js"),
+        (Join-Path $env:LOCALAPPDATA "Vencord\vencord.asar")
+    )
+    foreach ($c in $candidates) {
+        if (Test-Path $c) {
+            $sz = (Get-Item $c -ErrorAction SilentlyContinue).Length
+            $usable = Test-UsablePatcher $c
+            $note = ""
+            if (-not $usable -and $c -like "*\Vencord\dist\patcher.js") {
+                $note = " (rejected: migrateLegacyToAsar stub)"
+            }
+            Write-Log "Patcher candidate: EXISTS size=$sz usable=$usable$note -> $c"
+        }
+    }
+}
+
+function Test-AsarContainsSuperCord([string]$AsarPath) {
+    if (-not (Test-Path $AsarPath)) { return $false }
+    try {
+        $info = Get-Item $AsarPath -ErrorAction Stop
+        if ($info.Length -gt 524288) { return $false }
+        $raw = [System.IO.File]::ReadAllText($AsarPath, $Utf8NoBom)
+        return $raw.Contains("supercord-loader.js")
+    } catch {
+        return $false
+    }
+}
+
+function Log-DiscordInstallState([object[]]$DiscordInstalls) {
+    if (-not $DiscordInstalls -or $DiscordInstalls.Count -eq 0) {
+        Write-Log "No Discord installations found under $env:LOCALAPPDATA (checked: $($DiscordFlavors -join ', '))" "WARN"
+        # Check common alternative install paths for diagnosis
+        foreach ($alt in @(
+            (Join-Path $env:PROGRAMFILES "Discord"),
+            (Join-Path ${env:ProgramFiles(x86)} "Discord"),
+            (Join-Path $env:USERPROFILE "Discord")
+        )) {
+            if ($alt -and (Test-Path $alt)) {
+                Write-Log "Alternative Discord folder detected: $alt" "WARN"
+            }
+        }
+        return
+    }
+    foreach ($inst in $DiscordInstalls) {
+        $res = $inst.ResourcesDir
+        $appAsar = Join-Path $res "app.asar"
+        $origAsar = Join-Path $res "_app.asar"
+        $appIdx = Join-Path $res "app\index.js"
+        $asarSz = if (Test-Path $appAsar) { (Get-Item $appAsar).Length } else { -1 }
+        $origSz = if (Test-Path $origAsar) { (Get-Item $origAsar).Length } else { -1 }
+        $idxSz = if (Test-Path $appIdx) { (Get-Item $appIdx).Length } else { -1 }
+        $asarReq = if (Test-Path $appAsar) { Extract-RequireFromFile $appAsar } else { $null }
+        $idxReq = if (Test-Path $appIdx) { Extract-RequireFromFile $appIdx } else { $null }
+        Write-Log "Discord [$($inst.Flavor)] $res | app.asar=$asarSz (req=$asarReq) | _app.asar=$origSz | app/index.js=$idxSz (req=$idxReq)"
+    }
+}
 
 function Write-Utf8NoBom([string]$Path, [string]$Text) {
     $dir = Split-Path -Parent $Path
@@ -51,18 +178,23 @@ function Find-DiscordResources {
     foreach ($variant in $DiscordFlavors) {
         $base = Join-Path $env:LOCALAPPDATA $variant
         if (-not (Test-Path $base)) { continue }
-        $appDirs = Get-ChildItem -Path $base -Directory -Filter "app-*" -ErrorAction SilentlyContinue | Sort-Object Name -Descending
+        $appDirs = Get-ChildItem -Path $base -Directory -Filter "app-*" -ErrorAction SilentlyContinue |
+            Sort-Object -Property @{ Expression = { ConvertTo-SafeVersion $_.Name } }, Name -Descending
+        $picked = 0
         foreach ($d in $appDirs) {
             $res = Join-Path $d.FullName "resources"
             if (Test-Path $res) {
                 $found += [pscustomobject]@{
                     Flavor = $variant
+                    AppDir = $d.Name
                     RootDir = $base
                     ResourcesDir = $res
                     UpdateExe = (Join-Path $base "Update.exe")
                     ExeName = "$variant.exe"
                 }
-                break
+                $picked++
+                # Keep up to 2 newest app-* folders in case Discord staged an update
+                if ($picked -ge 2) { break }
             }
         }
     }
@@ -267,7 +399,7 @@ function Invoke-OfficialVencordInstaller([object[]]$DiscordInstalls) {
     $tmpExe = Join-Path ([System.IO.Path]::GetTempPath()) ("VencordInstaller-" + [Guid]::NewGuid().ToString("N") + ".exe")
     $url = "https://github.com/Vencord/Installer/releases/latest/download/VencordInstaller.exe"
 
-    Write-Host "[SuperCord] Descargando VencordInstaller oficial temporal..."
+    Write-Log "Descargando VencordInstaller oficial temporal desde $url -> $tmpExe"
     $wc = New-Object System.Net.WebClient
     $wc.Headers.Add("User-Agent", "SuperCord-Installer/0.1")
     $wc.DownloadFile($url, $tmpExe)
@@ -304,7 +436,7 @@ function Invoke-OfficialVencordInstaller([object[]]$DiscordInstalls) {
     $finalPatcher = $null
 
     try {
-        Write-Host "[SuperCord] Abriendo VencordInstaller oficial. Pulsa 'Install' o 'Reinstall/Repair'..."
+        Write-Log "Abriendo VencordInstaller oficial (baseline: patched=$($baseline.PatchedCount), patcher=$($baseline.PatcherPath))"
         $proc = Start-Process -FilePath $tmpExe -PassThru
         while (-not $proc.HasExited) {
             Start-Sleep -Milliseconds 400
@@ -318,6 +450,7 @@ function Invoke-OfficialVencordInstaller([object[]]$DiscordInstalls) {
                 Start-Sleep -Milliseconds 2000
                 $confirm = Get-VencordInstallSnapshot $DiscordInstalls
                 if ($confirm.PatchedCount -gt 0 -and $confirm.PatcherPath) {
+                    Write-Log "Detected Vencord install/repair: fresh=$isFresh repair=$isRepair patcher=$($confirm.PatcherPath)"
                     $detectedInstallOrRepair = $true
                     $finalPatcher = $confirm.PatcherPath
                     break
@@ -345,12 +478,16 @@ function Invoke-OfficialVencordInstaller([object[]]$DiscordInstalls) {
     }
 
     if (-not $detectedInstallOrRepair -or -not $finalPatcher) {
-        $errMsg = "No se completó 'Install' ni 'Reinstall/Repair' en VencordInstaller. SuperCord no modificará Discord."
+        $afterSnap = Get-VencordInstallSnapshot $DiscordInstalls
+        Write-Log "VencordInstaller finished without valid detection (patched=$($afterSnap.PatchedCount), patcher=$($afterSnap.PatcherPath))" "ERROR"
+        Log-DiscordInstallState $DiscordInstalls
+        Log-CandidatePatchers
+        $errMsg = "No se completó 'Install' ni 'Reinstall/Repair' en VencordInstaller. SuperCord no modificará Discord.`r`n`r`nLog: $script:ActiveLogFile"
         Show-GraphicalError $errMsg "SuperCord - Instalación cancelada"
         throw $errMsg
     }
 
-    Write-Host "[SuperCord] Vencord instalado/reparado -> $finalPatcher (instalador temporal eliminado)"
+    Write-Log "Vencord instalado/reparado -> $finalPatcher (instalador temporal eliminado)"
     return $finalPatcher
 }
 
@@ -442,7 +579,7 @@ function Migrate-LegacyCinemaCord {
     }
     $state.plugins | Add-Member -NotePropertyName CinemaCord -NotePropertyValue $ccEntry -Force
     Write-Utf8NoBom $StateJson ($state | ConvertTo-Json -Depth 10)
-    Write-Host "[SuperCord] CinemaCord v$version migrado automáticamente sin tocar tu instalación original."
+    Write-Log "CinemaCord v$version migrado automáticamente sin tocar tu instalación original."
 }
 
 function Write-InjectorAsar([string]$AsarPath, [string]$TargetJsPath) {
@@ -474,23 +611,49 @@ function Write-InjectorAsar([string]$AsarPath, [string]$TargetJsPath) {
 }
 
 function Chain-DiscordInstalls([object[]]$DiscordInstalls) {
+    if (-not $DiscordInstalls -or $DiscordInstalls.Count -eq 0) {
+        Write-Log "Chain-DiscordInstalls: no Discord resources to chain!" "ERROR"
+        return 0
+    }
+    $chained = 0
     foreach ($inst in $DiscordInstalls) {
         $res = $inst.ResourcesDir
         $appAsar = Join-Path $res "app.asar"
         $origAsar = Join-Path $res "_app.asar"
         $appDir = Join-Path $res "app"
-        if ((Test-Path $appAsar) -and -not (Test-Path $origAsar)) {
-            Move-Item -Force $appAsar $origAsar
+        try {
+            if ((Test-Path $appAsar) -and -not (Test-Path $origAsar)) {
+                Move-Item -Force $appAsar $origAsar
+                Write-Log "Backed up app.asar -> _app.asar in $res"
+            } elseif ((Test-Path $appAsar) -and (Test-Path $origAsar)) {
+                $curSz = (Get-Item $appAsar -ErrorAction SilentlyContinue).Length
+                $curReq = Extract-RequireFromFile $appAsar
+                Write-Log "Existing app.asar size=$curSz req=$curReq (_app.asar already exists) in $res"
+            }
+            if (Test-Path $appDir) {
+                Remove-Item -Recurse -Force $appDir -ErrorAction SilentlyContinue
+                Write-Log "Removed folder shim app/ in $res"
+            }
+            Write-InjectorAsar $appAsar $LoaderPath
+            if (Test-AsarContainsSuperCord $appAsar) {
+                $chained++
+                $sz = (Get-Item $appAsar -ErrorAction SilentlyContinue).Length
+                Write-Log "OK: Chained via app.asar ($sz bytes, verified supercord-loader.js) -> $res"
+            } else {
+                Write-Log "FAIL: Wrote app.asar but verification did NOT find supercord-loader.js in $res" "ERROR"
+            }
+        } catch {
+            Write-Log "ERROR chaining $res : $($_.Exception.Message)" "ERROR"
         }
-        if (Test-Path $appDir) {
-            Remove-Item -Recurse -Force $appDir -ErrorAction SilentlyContinue
-        }
-        Write-InjectorAsar $appAsar $LoaderPath
-        Write-Host "[SuperCord] Encadenado vía app.asar en $res"
     }
+    return $chained
 }
 
+try {
+Log-EnvironmentSnapshot
 $discordInstalls = Find-DiscordResources
+Log-DiscordInstallState $discordInstalls
+Log-CandidatePatchers
 
 if ($Uninstall) {
     # Stop any sidecars inside SuperCord plugins/*/bin/
@@ -527,7 +690,7 @@ if ($Uninstall) {
             }
         }
     } catch {}
-    Write-Host "[SuperCord] Desinstalado por completo sin dejar rastro."
+    Write-Log "Desinstalado por completo sin dejar rastro."
     exit 0
 }
 
@@ -535,7 +698,8 @@ if ($RepairShims) {
     if (-not (Test-Path $LoaderPath)) {
         throw "SuperCord no está instalado en $LoaderPath"
     }
-    Chain-DiscordInstalls $discordInstalls
+    $null = Stop-DiscordProcesses
+    $null = Chain-DiscordInstalls $discordInstalls
     exit 0
 }
 
@@ -547,7 +711,10 @@ if (-not (Test-Path $srcLoader)) {
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $DataDir "manager") | Out-Null
 
-if ((Resolve-Path $SourceDir).Path.TrimEnd("\") -ne (Resolve-Path $DataDir).Path.TrimEnd("\")) {
+$resolvedSrc = (Resolve-Path $SourceDir).Path.TrimEnd("\")
+$resolvedDst = (Resolve-Path $DataDir).Path.TrimEnd("\")
+if ($resolvedSrc -ne $resolvedDst) {
+    Write-Log "Copying files from $resolvedSrc -> $resolvedDst"
     Copy-Item -Path (Join-Path $SourceDir "supercord-loader.js") -Destination $LoaderPath -Force
     if (Test-Path (Join-Path $SourceDir "package.json")) {
         Copy-Item -Path (Join-Path $SourceDir "package.json") -Destination (Join-Path $DataDir "package.json") -Force
@@ -555,6 +722,12 @@ if ((Resolve-Path $SourceDir).Path.TrimEnd("\") -ne (Resolve-Path $DataDir).Path
     if (Test-Path (Join-Path $SourceDir "manager")) {
         Copy-Item -Path (Join-Path $SourceDir "manager\*") -Destination (Join-Path $DataDir "manager") -Recurse -Force
     }
+} else {
+    Write-Log "SourceDir == DataDir ($resolvedDst); skipping self-copy."
+}
+foreach ($reqFile in @("supercord-loader.js", "package.json", "manager\main.cjs", "manager\preload.js", "manager\renderer.js", "manager\renderer.css", "manager\zip.cjs")) {
+    $fp = Join-Path $DataDir $reqFile
+    Write-Log "Verify file: exists=$(Test-Path $fp) -> $fp"
 }
 
 $resolvedMode = $Mode
@@ -568,6 +741,7 @@ if ($resolvedMode -eq "auto") {
         $resolvedMode = "vencord"
     }
 }
+Write-Log "Resolved mode=$resolvedMode"
 
 $patcher = $null
 switch ($resolvedMode) {
@@ -581,7 +755,7 @@ switch ($resolvedMode) {
     "equicord" {
         $destAsar = Join-Path $env:APPDATA "Equicord\equicord.asar"
         if (-not $SkipClientDownload -or -not (Test-ValidAsarFile $destAsar)) {
-            Write-Host "[SuperCord] Descargando la última versión oficial de Equicord..."
+            Write-Log "Descargando la última versión oficial de Equicord..."
             $null = Download-LatestEquicord $destAsar
         }
         $patcher = $destAsar
@@ -601,11 +775,30 @@ if ($patcher) {
         mode = $resolvedMode
     } | ConvertTo-Json
     Write-Utf8NoBom $TargetJson $targetObj
-    Write-Host "[SuperCord] Modo '$resolvedMode' activo -> base: $patcher"
+    Write-Log "Modo '$resolvedMode' activo -> targetPatcher=$patcher (saved to $TargetJson)"
+} else {
+    Write-Log "targetPatcher is EMPTY after mode '$resolvedMode'!" "ERROR"
 }
 
 Migrate-LegacyCinemaCord
-Chain-DiscordInstalls $discordInstalls
+
+# Stop Discord BEFORE replacing app.asar so it is never locked
+$stoppedBeforeChain = Stop-DiscordProcesses
+if ($stoppedBeforeChain.Count -gt 0) {
+    Write-Log "Stopped running Discord processes before chaining: $($stoppedBeforeChain -join ', ')"
+}
+
+$chainedCount = Chain-DiscordInstalls $discordInstalls
+Write-Log "Chained $chainedCount / $($discordInstalls.Count) Discord resource folder(s)."
+
+# Check runtime.log status for quick diagnosis
+$runtimeLog = Join-Path $DataDir "runtime.log"
+if (Test-Path $runtimeLog) {
+    $rtInfo = Get-Item $runtimeLog -ErrorAction SilentlyContinue
+    Write-Log "Existing runtime.log found (size=$($rtInfo.Length), lastWrite=$($rtInfo.LastWriteTime.ToString('s')))"
+} else {
+    Write-Log "No runtime.log yet (will be created on next Discord launch if SuperCord loads)."
+}
 
 if ($RestartDiscord) {
     $runningFlavors = Stop-DiscordProcesses
@@ -613,17 +806,28 @@ if ($RestartDiscord) {
     foreach ($inst in $discordInstalls) {
         if (($runningFlavors.Count -eq 0 -and $inst.Flavor -eq "Discord") -or ($runningFlavors -contains $inst.Flavor)) {
             if (Test-Path $inst.UpdateExe) {
+                Write-Log "Restarting $($inst.Flavor) via $($inst.UpdateExe) --processStart $($inst.ExeName)"
                 Start-Process -FilePath $inst.UpdateExe -ArgumentList "--processStart", $inst.ExeName
                 $launched = $true
+                break
             }
         }
     }
     if (-not $launched -and $discordInstalls.Count -gt 0) {
         $first = $discordInstalls[0]
         if (Test-Path $first.UpdateExe) {
+            Write-Log "Restarting fallback $($first.Flavor) via $($first.UpdateExe)"
             Start-Process -FilePath $first.UpdateExe -ArgumentList "--processStart", $first.ExeName
         }
     }
 }
 
-Write-Host "[SuperCord] Instalación ($resolvedMode) completada sin BOM ni rastro en Windows."
+Write-Log "Instalación ($resolvedMode) completada. Log guardado en: $script:ActiveLogFile"
+} catch {
+    $errText = $_.Exception.Message
+    $stack = $_.ScriptStackTrace
+    Write-Log "FATAL: $errText" "ERROR"
+    if ($stack) { Write-Log "STACK: $stack" "ERROR" }
+    Show-GraphicalError "Error instalando SuperCord:`r`n$errText`r`n`r`nRegistro guardado en:`r`n$script:ActiveLogFile" "SuperCord - Error"
+    exit 1
+}

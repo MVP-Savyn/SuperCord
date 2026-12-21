@@ -69,12 +69,13 @@ Source: "..\manager\*"; DestDir: "{app}\manager"; Components: discordpatch\venco
 Source: "windows\install-supercord.ps1"; DestDir: "{tmp}"; Flags: ignoreversion deleteafterinstall
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode vencord"; Components: discordpatch\vencord; Check: not IsUninstallSelected; StatusMsg: "Descargando VencordInstaller oficial y configurando SuperCord..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode equicord"; Components: discordpatch\equicord; Check: not IsUninstallSelected; StatusMsg: "Instalando Equicord + SuperCord en Discord..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode existing"; Components: discordpatch\existing; Check: not IsUninstallSelected; StatusMsg: "Añadiendo SuperCord sin sustituir tu cliente..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -Uninstall"; Check: IsUninstallSelected; StatusMsg: "Desinstalando SuperCord y limpiando todo rastro..."; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode vencord -LogFile ""{localappdata}\SuperCord\install.log"""; Components: discordpatch\vencord; Check: not IsUninstallSelected; StatusMsg: "Descargando VencordInstaller oficial y configurando SuperCord..."; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode equicord -LogFile ""{localappdata}\SuperCord\install.log"""; Components: discordpatch\equicord; Check: not IsUninstallSelected; StatusMsg: "Instalando Equicord + SuperCord en Discord..."; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode existing -LogFile ""{localappdata}\SuperCord\install.log"""; Components: discordpatch\existing; Check: not IsUninstallSelected; StatusMsg: "Añadiendo SuperCord sin sustituir tu cliente..."; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -Uninstall -LogFile ""{localappdata}\SuperCord\install.log"""; Check: IsUninstallSelected; StatusMsg: "Desinstalando SuperCord y limpiando todo rastro..."; Flags: runhidden waituntilterminated
 
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode auto -SkipClientDownload -RestartDiscord"; Check: not IsUninstallSelected; Description: "Reiniciar Discord ahora para activar SuperCord"; Flags: postinstall runhidden nowait
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{tmp}\install-supercord.ps1"" -SourceDir ""{app}"" -Mode auto -SkipClientDownload -RestartDiscord -LogFile ""{localappdata}\SuperCord\install.log"""; Check: not IsUninstallSelected; Description: "Reiniciar Discord ahora para activar SuperCord"; Flags: postinstall runhidden nowait
+Filename: "notepad.exe"; Parameters: """{localappdata}\SuperCord\install.log"""; Check: not IsUninstallSelected; Description: "Abrir registro de diagnóstico (install.log)"; Flags: postinstall nowait unchecked skipifsilent
 
 [Code]
 var

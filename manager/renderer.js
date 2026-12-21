@@ -551,11 +551,16 @@
 
     function dispatchClick(el) {
         if (!el) return;
+        // Fire ONLY ONE click — calling both dispatchEvent and .click()
+        // toggles React/Vencord switches twice (OFF -> ON -> OFF).
+        if (typeof el.click === "function") {
+            try {
+                el.click();
+                return;
+            } catch {}
+        }
         try {
             el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
-        } catch {}
-        try {
-            if (typeof el.click === "function") el.click();
         } catch {}
     }
 
@@ -589,23 +594,61 @@
         return false;
     }
 
+    function readNativeToggleChecked(el) {
+        if (!el) return null;
+        if (typeof el.checked === "boolean" && el.tagName === "INPUT") return el.checked;
+        const aria = el.getAttribute?.("aria-checked");
+        if (aria === "true") return true;
+        if (aria === "false") return false;
+        return null;
+    }
+
     function triggerNativeToggle(plugin, nextEnabled, pluginsRoot) {
+        const s = getVencordSettings();
+        const vcKey = findVencordPluginKey(plugin);
         const card = findNativePluginCard(plugin, pluginsRoot) || findNativePluginCard(plugin, document.body);
+        let toggledViaDom = false;
+
         if (card) {
             const toggleEl = card.querySelector("input[type='checkbox']") ||
                 Array.from(card.querySelectorAll("[role='switch']")).find(el => !String(el.className || "").includes("info-button"));
-            if (toggleEl) dispatchClick(toggleEl);
-        } else {
-            const s = getVencordSettings();
-            const vcKey = findVencordPluginKey(plugin) || plugin.id;
-            if (s?.plugins) {
-                s.plugins[vcKey] = { ...(s.plugins[vcKey] || {}), enabled: nextEnabled };
+            if (toggleEl) {
+                const curChecked = readNativeToggleChecked(toggleEl);
+                if (curChecked === null || curChecked !== nextEnabled) {
+                    dispatchClick(toggleEl);
+                }
+                toggledViaDom = true;
             }
         }
+
+        // Verify/sync Vencord's reactive Settings store so the state always persists
+        try {
+            const targetKey = vcKey || plugin.id;
+            if (s?.plugins && targetKey) {
+                const afterVal = s.plugins[targetKey]?.enabled;
+                if (!toggledViaDom || typeof afterVal !== "boolean" || afterVal !== nextEnabled) {
+                    if (s.plugins[targetKey] && typeof s.plugins[targetKey] === "object") {
+                        s.plugins[targetKey].enabled = nextEnabled;
+                    } else {
+                        s.plugins[targetKey] = { enabled: nextEnabled };
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn("[SuperCord] Failed syncing Vencord plugin setting:", err);
+        }
+
+        const vcObj = vcKey ? window.Vencord?.Plugins?.plugins?.[vcKey] : null;
+        const needsRestart = !plugin.loaded || Boolean(vcObj?.patches?.length);
+        if (needsRestart) {
+            uiState.pendingRestart = true;
+        }
+
         const bridge = getNativeBridge();
-        if (!plugin.external && bridge?.togglePlugin) {
+        if (bridge?.togglePlugin) {
             bridge.togglePlugin(plugin.id, nextEnabled).catch(() => {});
         }
+        scheduleSync();
     }
 
     function createFlagSvg(code) {

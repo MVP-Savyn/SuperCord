@@ -137,14 +137,14 @@ detect_patcher() {
     done
     for p in \
         "$USER_HOME/Library/Application Support/DiscordP2P/bundles/addon-dist/chain-loader.js" \
+        "$USER_HOME/Library/Application Support/Vencord/vencord.asar" \
+        "$USER_HOME/Library/Application Support/Vencord/desktop.asar" \
+        "$USER_HOME/Library/Application Support/Vencord/dist/patcher.js" \
+        "$USER_HOME/Library/Application Support/Vencord/dist/desktop/patcher.js" \
         "$USER_HOME/Library/Application Support/Equicord/equicord.asar" \
         "$USER_HOME/Library/Application Support/Equicord/desktop.asar" \
         "$USER_HOME/Library/Application Support/Equicord/dist/desktop/patcher.js" \
-        "$USER_HOME/Library/Application Support/Equicord/dist/patcher.js" \
-        "$USER_HOME/Library/Application Support/Vencord/dist/patcher.js" \
-        "$USER_HOME/Library/Application Support/Vencord/dist/desktop/patcher.js" \
-        "$USER_HOME/Library/Application Support/Vencord/vencord.asar" \
-        "$USER_HOME/Library/Application Support/Vencord/desktop.asar"; do
+        "$USER_HOME/Library/Application Support/Equicord/dist/patcher.js"; do
         if is_usable_patcher "$p"; then
             echo "$p"; return 0
         fi
@@ -155,24 +155,56 @@ detect_patcher() {
 install_equicord() {
     local base="$USER_HOME/Library/Application Support/Equicord"
     local dest="$base/equicord.asar"
+    local tmp="$base/equicord.asar.tmp"
     mkdir -p "$base"
-    curl -fsSL -o "$dest" "https://github.com/Equicord/Equicord/releases/latest/download/desktop.asar"
+    curl -fsSL -o "$tmp" "https://github.com/Equicord/Equicord/releases/latest/download/desktop.asar"
+    local sz
+    sz="$(stat -f '%z' "$tmp" 2>/dev/null || echo 0)"
+    if [ "$sz" -lt 65536 ]; then
+        rm -f "$tmp"
+        log_msg "ERROR Equicord download too small ($sz bytes)"
+        return 1
+    fi
+    mv -f "$tmp" "$dest"
     chown -R "$CONSOLE_USER:staff" "$base"
     chmod 644 "$dest"
+    log_msg "Installed Equicord -> $dest ($sz bytes)"
     echo "$dest"
 }
 
 install_vencord() {
     local base="$USER_HOME/Library/Application Support/Vencord"
+    local dest_asar="$base/vencord.asar"
+    local tmp_asar="$base/vencord.asar.tmp"
+    mkdir -p "$base"
+    # Prefer official desktop.asar so modern Vencord never hits the migrateLegacyToAsar stub
+    if curl -fsSL -o "$tmp_asar" "https://github.com/Vendicated/Vencord/releases/latest/download/desktop.asar"; then
+        local sz
+        sz="$(stat -f '%z' "$tmp_asar" 2>/dev/null || echo 0)"
+        if [ "$sz" -ge 65536 ]; then
+            mv -f "$tmp_asar" "$dest_asar"
+            chown -R "$CONSOLE_USER:staff" "$base"
+            chmod 644 "$dest_asar"
+            log_msg "Installed Vencord desktop.asar -> $dest_asar ($sz bytes)"
+            echo "$dest_asar"
+            return 0
+        fi
+        rm -f "$tmp_asar"
+    fi
+    # Fallback to dist/ bundle if desktop.asar is unavailable and not a stub
     local dest_dist="$base/dist"
     mkdir -p "$dest_dist"
-    rm -f "$base/vencord.asar"
     local base_url="https://github.com/Vendicated/Vencord/releases/latest/download"
     for f in patcher.js preload.js renderer.js renderer.css; do
         curl -fsSL -o "$dest_dist/$f" "$base_url/$f"
     done
     printf '{}' > "$dest_dist/package.json"
+    if grep -q "migrateLegacyToAsar" "$dest_dist/patcher.js" 2>/dev/null; then
+        log_msg "ERROR Vencord dist/patcher.js is a stub and desktop.asar failed"
+        return 1
+    fi
     chown -R "$CONSOLE_USER:staff" "$base"
+    log_msg "Installed Vencord dist -> $dest_dist/patcher.js"
     echo "$dest_dist/patcher.js"
 }
 
@@ -191,6 +223,7 @@ migrate_legacy_cinemacord() {
 
 PATCHER_PATH=""
 RESOLVED_MODE="$CHOSEN_MODE"
+log_msg "Detected Discord apps: ${DISCORD_APPS[*]:-NONE}"
 if [ "$CHOSEN_MODE" = "vencord" ]; then
     PATCHER_PATH="$(install_vencord || true)"
 elif [ "$CHOSEN_MODE" = "equicord" ]; then
@@ -216,6 +249,8 @@ if [ -n "$PATCHER_PATH" ]; then
     printf '{\n  "targetPatcher": "%s",\n  "mode": "%s"\n}\n' "$PATCHER_PATH" "$RESOLVED_MODE" > "$TARGET_JSON"
     chown "$CONSOLE_USER:staff" "$TARGET_JSON"
     log_msg "Configured targetPatcher=$PATCHER_PATH mode=$RESOLVED_MODE"
+else
+    log_msg "ERROR No targetPatcher resolved (mode=$CHOSEN_MODE)"
 fi
 
 migrate_legacy_cinemacord
