@@ -44,6 +44,7 @@ find_discord_resources() {
         "/usr/share/discord/resources"
         "/usr/share/discord-ptb/resources"
         "/usr/share/discord-canary/resources"
+        "/usr/share/discord-development/resources"
         "/opt/discord/resources"
         "/opt/Discord/resources"
         "/usr/lib64/discord/resources"
@@ -51,6 +52,10 @@ find_discord_resources() {
         "$HOME/.local/share/discord/resources"
         "$HOME/.local/share/flatpak/app/com.discordapp.Discord/current/active/files/discord/resources"
         "/var/lib/flatpak/app/com.discordapp.Discord/current/active/files/discord/resources"
+        "$HOME/.local/share/flatpak/app/com.discordapp.DiscordPTB/current/active/files/discord-ptb/resources"
+        "/var/lib/flatpak/app/com.discordapp.DiscordPTB/current/active/files/discord-ptb/resources"
+        "$HOME/.local/share/flatpak/app/com.discordapp.DiscordCanary/current/active/files/discord-canary/resources"
+        "/var/lib/flatpak/app/com.discordapp.DiscordCanary/current/active/files/discord-canary/resources"
     )
     for d in "${candidates[@]}"; do
         if [ -d "$d" ] && { [ -f "$d/app.asar" ] || [ -f "$d/_app.asar" ] || [ -d "$d/app" ]; }; then

@@ -873,3 +873,1021 @@
 .supercord-toast-error .supercord-toast-progress {
     background: linear-gradient(90deg, #f87171 0%, #dc2626 100%);
 }
+
+/* Window & Transparency controls + native DWM glass surface */
+.supercord-win-btn-active {
+    color: #93c5fd !important;
+    border-color: rgba(88, 166, 255, 0.55) !important;
+    background: rgba(56, 139, 253, 0.22) !important;
+}
+
+.supercord-win-modal {
+    max-width: 520px;
+}
+
+.supercord-win-subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: rgba(203, 219, 240, 0.85);
+    line-height: 1.45;
+}
+
+.supercord-win-warn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    color: #fde68a;
+    font-size: 12.5px;
+    line-height: 1.35;
+}
+
+.supercord-win-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #93c5fd;
+}
+
+.supercord-win-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.supercord-win-pill {
+    appearance: none;
+    border: 1px solid rgba(56, 139, 253, 0.28);
+    background: rgba(15, 25, 42, 0.65);
+    color: #c9d8ec;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.supercord-win-pill:hover {
+    border-color: rgba(88, 166, 255, 0.55);
+    color: #fff;
+}
+
+.supercord-win-pill-active {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border-color: rgba(147, 197, 253, 0.65);
+    color: #fff;
+}
+
+.supercord-win-mode-desc {
+    font-size: 12.5px;
+    color: rgba(203, 219, 240, 0.78);
+    line-height: 1.4;
+}
+
+.supercord-win-row {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(15, 25, 42, 0.55);
+    border: 1px solid rgba(56, 139, 253, 0.2);
+}
+
+.supercord-win-slider {
+    width: 100%;
+    accent-color: #3b82f6;
+    cursor: pointer;
+}
+
+.supercord-win-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(15, 25, 42, 0.55);
+    border: 1px solid rgba(56, 139, 253, 0.2);
+    cursor: pointer;
+}
+
+.supercord-win-toggle-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.supercord-win-toggle-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #eef6ff;
+}
+
+.supercord-win-toggle-desc {
+    font-size: 11.5px;
+    color: rgba(190, 210, 236, 0.75);
+    line-height: 1.35;
+}
+
+.supercord-win-checkbox {
+    width: 18px;
+    height: 18px;
+    accent-color: #3b82f6;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.supercord-win-status {
+    font-size: 12px;
+    color: #93c5fd;
+    min-height: 16px;
+}
+
+/* Sidebar nav item (above Vencord) — stylized blue */
+.supercord-nav-item {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+    z-index: 2 !important;
+    border-radius: 6px !important;
+    position: relative !important;
+    padding: 6px 10px !important;
+    margin-bottom: 2px !important;
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.14) 0%, rgba(56, 139, 253, 0.04) 100%) !important;
+    border: 1px solid rgba(88, 166, 255, 0.22) !important;
+    transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.supercord-nav-item:hover {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.26) 0%, rgba(37, 99, 235, 0.10) 100%) !important;
+    border-color: rgba(147, 197, 253, 0.5) !important;
+}
+
+.supercord-nav-active {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.34) 0%, rgba(37, 99, 235, 0.14) 100%) !important;
+    border-color: rgba(147, 197, 253, 0.65) !important;
+    box-shadow: 0 0 14px rgba(59, 130, 246, 0.25) !important;
+}
+
+.supercord-nav-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid rgba(147, 197, 253, 0.6);
+    flex-shrink: 0;
+}
+
+.supercord-nav-label {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    background: linear-gradient(90deg, #93c5fd 0%, #60a5fa 55%, #3b82f6 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: #79b8ff;
+}
+
+.supercord-hidden-native-pane {
+    display: none !important;
+}
+
+/* Dedicated SuperCord Settings Page — native Discord aesthetics */
+.supercord-settings-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    max-width: 780px;
+    box-sizing: border-box;
+    padding: 20px 28px 48px 28px;
+    color: var(--text-normal, #dbdee1);
+    font-family: var(--font-primary, "gg sans", "Noto Sans", sans-serif);
+}
+
+.supercord-settings-page-scrollable {
+    height: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.supercord-dc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 18px;
+}
+
+.supercord-dc-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.supercord-dc-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.supercord-dc-header-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.supercord-dc-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.supercord-dc-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--header-primary, #f2f3f5);
+    line-height: 1.25;
+}
+
+.supercord-dc-divider {
+    height: 1px;
+    width: 100%;
+    background: var(--background-modifier-accent, rgba(255, 255, 255, 0.08));
+    margin: 18px 0;
+}
+
+.supercord-dc-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.supercord-dc-section-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--header-primary, #f2f3f5);
+    line-height: 1.3;
+}
+
+.supercord-dc-section-sub {
+    margin: -10px 0 0 0;
+    font-size: 13.5px;
+    color: var(--text-muted, #b5bac1);
+    line-height: 1.4;
+}
+
+.supercord-dc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 36px;
+}
+
+.supercord-dc-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+}
+
+.supercord-dc-row-title {
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--header-primary, #f2f3f5);
+    line-height: 1.35;
+}
+
+.supercord-dc-row-desc {
+    font-size: 13px;
+    color: var(--text-muted, #b5bac1);
+    line-height: 1.4;
+}
+
+.supercord-dc-btn-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Native Discord Buttons */
+.supercord-dc-btn {
+    appearance: none;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--button-secondary-background, rgba(255, 255, 255, 0.08));
+    color: var(--text-normal, #f2f3f5);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.supercord-dc-btn:hover:not(:disabled) {
+    background: var(--button-secondary-background-hover, rgba(255, 255, 255, 0.14));
+}
+
+.supercord-dc-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.supercord-dc-btn-primary {
+    background: var(--brand-500, #3b82f6);
+    border-color: transparent;
+    color: #ffffff;
+}
+
+.supercord-dc-btn-primary:hover:not(:disabled) {
+    background: var(--brand-560, #2563eb);
+}
+
+.supercord-dc-btn-icon {
+    width: 36px;
+    padding: 0;
+}
+
+/* Native Discord Toggle Switch */
+.supercord-toggle-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.supercord-toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+}
+
+.supercord-toggle-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: rgba(128, 132, 142, 0.52);
+    transition: background 150ms ease;
+}
+
+.supercord-toggle-track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 150ms ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.supercord-toggle-switch input:checked + .supercord-toggle-track {
+    background: var(--brand-500, #3b82f6);
+}
+
+.supercord-toggle-switch input:checked + .supercord-toggle-track::after {
+    transform: translateX(18px);
+}
+
+/* Native Discord Slider (thin track, filled left progress, white circular thumb) */
+.supercord-dc-slider-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px 0 6px 0;
+}
+
+.supercord-dc-slider-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.supercord-dc-slider-label {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--header-primary, #f2f3f5);
+}
+
+.supercord-dc-slider-val {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted, #b5bac1);
+    font-variant-numeric: tabular-nums;
+}
+
+.supercord-dc-slider {
+    --sc-slider-pct: 50%;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+        to right,
+        var(--brand-500, #3b82f6) 0%,
+        var(--brand-500, #3b82f6) var(--sc-slider-pct),
+        rgba(255, 255, 255, 0.2) var(--sc-slider-pct),
+        rgba(255, 255, 255, 0.2) 100%
+    );
+    outline: none;
+    cursor: pointer;
+    margin: 6px 0;
+}
+
+.supercord-dc-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: none;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+    cursor: grab;
+    transition: transform 100ms ease;
+}
+
+.supercord-dc-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+}
+
+.supercord-dc-slider::-webkit-slider-thumb:active {
+    cursor: grabbing;
+    transform: scale(1.14);
+}
+
+/* Native Discord Dropdown Select */
+.supercord-dc-select-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.supercord-dc-select {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    min-width: 168px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(18, 19, 24, 0.65);
+    color: var(--text-normal, #f2f3f5);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 120ms ease, background 120ms ease;
+}
+
+.supercord-dc-select:hover,
+.supercord-dc-select-open {
+    border-color: rgba(255, 255, 255, 0.26);
+    background: rgba(24, 26, 34, 0.8);
+}
+
+.supercord-dc-select-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.supercord-dc-select-menu {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 6px);
+    min-width: 184px;
+    padding: 6px;
+    border-radius: 8px;
+    background: rgba(17, 18, 23, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    backdrop-filter: blur(12px);
+}
+
+.supercord-dc-select-option {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text-normal, #dbdee1);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+}
+
+.supercord-dc-select-option:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+.supercord-dc-select-option-active {
+    background: rgba(255, 255, 255, 0.11);
+    color: #ffffff;
+}
+
+.supercord-dc-select-check {
+    color: var(--brand-500, #3b82f6);
+    font-weight: 700;
+}
+
+.supercord-dc-status {
+    font-size: 12.5px;
+    color: var(--text-muted, #b5bac1);
+    padding-top: 2px;
+}
+
+/* Single-layer Real Background Transparency — tint applied ONLY ONCE on #app-mount
+   so nested panels NEVER compound darkness into solid black. */
+html.supercord-glass-mode,
+html.supercord-glass-mode body {
+    background: transparent !important;
+    background-color: transparent !important;
+}
+
+html.supercord-glass-mode #app-mount {
+    background: rgba(0, 0, 0, var(--sc-bg-alpha, 0.38)) !important;
+    background-color: rgba(0, 0, 0, var(--sc-bg-alpha, 0.38)) !important;
+}
+
+html.supercord-glass-mode [class*="appMount_"],
+html.supercord-glass-mode [class*="app_"],
+html.supercord-glass-mode [class*="bg_"],
+html.supercord-glass-mode [class*="layers_"],
+html.supercord-glass-mode [class*="layer_"],
+html.supercord-glass-mode [class*="base_"],
+html.supercord-glass-mode [class*="content_"],
+html.supercord-glass-mode [class*="page_"],
+html.supercord-glass-mode nav[class*="guilds_"],
+html.supercord-glass-mode [class*="guilds_"] [class*="scroller_"],
+html.supercord-glass-mode [class*="guilds_"] [class*="tree_"],
+html.supercord-glass-mode [class*="sidebar_"],
+html.supercord-glass-mode [class*="sidebar_"]::before,
+html.supercord-glass-mode [class*="sidebar_"]::after,
+html.supercord-glass-mode [class*="sidebarList_"],
+html.supercord-glass-mode [class*="sidebarList_"]::before,
+html.supercord-glass-mode [class*="sidebarList_"]::after,
+html.supercord-glass-mode [class*="sidebar_"] > div,
+html.supercord-glass-mode [class*="sidebarList_"] > div,
+html.supercord-glass-mode [class*="sidebarList_"] nav,
+html.supercord-glass-mode [class*="sidebarList_"] [class*="container_"],
+html.supercord-glass-mode [class*="sidebarList_"] [class*="scroller_"],
+html.supercord-glass-mode [class*="sidebarList_"] [class*="scrollerBase_"],
+html.supercord-glass-mode [class*="sidebar_"] [class*="container_"],
+html.supercord-glass-mode [class*="sidebar_"] [class*="scroller_"],
+html.supercord-glass-mode [class*="sidebar_"] [class*="scrollerBase_"],
+html.supercord-glass-mode [class*="privateChannels_"],
+html.supercord-glass-mode [class*="privateChannels_"] [class*="scroller_"],
+html.supercord-glass-mode [class*="panels_"],
+html.supercord-glass-mode [class*="panels_"]::before,
+html.supercord-glass-mode [class*="panels_"]::after,
+html.supercord-glass-mode [class*="panels_"] > div,
+html.supercord-glass-mode [class*="panels_"] [class*="mask_"],
+html.supercord-glass-mode [class*="panels_"] [class*="backdrop_"],
+html.supercord-glass-mode [class*="panels_"] [class*="overlay_"],
+html.supercord-glass-mode [class*="panels_"] [class*="scrim_"],
+html.supercord-glass-mode [class*="panels_"] [data-testid*="quest"],
+html.supercord-glass-mode [class*="panels_"] [data-testid*="quest"]::before,
+html.supercord-glass-mode [class*="panels_"] [data-testid*="quest"]::after,
+html.supercord-glass-mode [class*="sidebar_"] > [class*="mask_"],
+html.supercord-glass-mode [class*="sidebar_"] > [class*="backdrop_"],
+html.supercord-glass-mode [class*="sidebar_"] > [class*="overlay_"],
+html.supercord-glass-mode [class*="sidebar_"] > [class*="scrim_"],
+html.supercord-glass-mode [class*="chat_"],
+html.supercord-glass-mode [class*="chat_"] > [class*="content_"],
+html.supercord-glass-mode [class*="chatContent_"],
+html.supercord-glass-mode [class*="chatContent_"] > main,
+html.supercord-glass-mode [class*="channelChatWrapper_"],
+html.supercord-glass-mode [class*="channelCallWrapper_"],
+html.supercord-glass-mode [class*="channelCallWrapper_"]::before,
+html.supercord-glass-mode [class*="channelCallWrapper_"]::after,
+html.supercord-glass-mode [class*="voiceCallWrapper_"],
+html.supercord-glass-mode [class*="voiceCallWrapper_"]::before,
+html.supercord-glass-mode [class*="voiceCallWrapper_"]::after,
+html.supercord-glass-mode [class*="callContainer_"],
+html.supercord-glass-mode [class*="callContainer_"]::before,
+html.supercord-glass-mode [class*="callContainer_"]::after,
+html.supercord-glass-mode [class*="callContainer_"] > div:not(button):not([role="button"]):not(.cc-activity-tile):not(.cc-activity-invite),
+html.supercord-glass-mode [class*="callContainer_"] > div:not(.cc-activity-tile):not(.cc-activity-invite) > div:not(button):not([role="button"]):not([class*="tile_"]):not(.cc-activity-tile):not(.cc-activity-invite),
+html.supercord-glass-mode [class*="callContainer_"] > div:not(.cc-activity-tile):not(.cc-activity-invite) > div:not(.cc-activity-tile):not(.cc-activity-invite) > div:not(button):not([role="button"]):not([class*="tile_"]):not(.cc-activity-tile):not(.cc-activity-invite),
+html.supercord-glass-mode [class*="callContainer_"] [class*="wrapper_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="callContainer_"] [class*="wrapper_"]:not([class*="tile_"] *)::before,
+html.supercord-glass-mode [class*="callContainer_"] [class*="wrapper_"]:not([class*="tile_"] *)::after,
+html.supercord-glass-mode [class*="callContainer_"] [class*="root_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="callContainer_"] [class*="root_"]:not([class*="tile_"] *)::before,
+html.supercord-glass-mode [class*="callContainer_"] [class*="root_"]:not([class*="tile_"] *)::after,
+html.supercord-glass-mode [class*="callContainer_"] [class*="videoGrid_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="videoGridWrapper_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="videoWrapper_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="scroller_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"]::before,
+html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"]::after,
+html.supercord-glass-mode [class*="callContainer_"] [class*="background_"]:not([class*="tile_"] *):not([class*="avatar"] *),
+html.supercord-glass-mode [class*="callContainer_"] [class*="background_"]:not([class*="tile_"] *):not([class*="avatar"] *)::before,
+html.supercord-glass-mode [class*="callContainer_"] [class*="background_"]:not([class*="tile_"] *):not([class*="avatar"] *)::after,
+html.supercord-glass-mode [class*="callContainer_"] [class*="backdrop_"]:not(.cc-url-modal-backdrop),
+html.supercord-glass-mode [class*="callContainer_"] [class*="overlay_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="callContainer_"] [class*="noVideo_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="idle_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="minimum_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="empty"]:not(button):not([role="button"]),
+html.supercord-glass-mode [class*="callContainer_"] [class*="lobby"],
+html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="wrapper_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="root_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="background_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="gradient"],
+html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="wrapper_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="root_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="background_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="gradient"],
+html.supercord-glass-mode [class*="channelChatWrapper_"] [class*="wrapper_"]:not([class*="tile_"] *),
+html.supercord-glass-mode [class*="channelChatWrapper_"] [class*="gradient"],
+html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"],
+html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"]::before,
+html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"]::after,
+html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"] > div:not(button):not([role="button"]),
+html.supercord-glass-mode [class*="wrapper_"][class*="video_"],
+html.supercord-glass-mode [class*="videoGridWrapper_"],
+html.supercord-glass-mode [class*="videoBackground_"],
+html.supercord-glass-mode [class*="callBackground_"],
+html.supercord-glass-mode [class*="gradientBackground_"],
+html.supercord-glass-mode [class*="gradientBackground_"]::before,
+html.supercord-glass-mode [class*="gradientBackground_"]::after,
+html.supercord-glass-mode [class*="gradientBackground_"] > div:not(button):not([role="button"]),
+html.supercord-glass-mode [class*="gradientContainer_"],
+html.supercord-glass-mode [class*="gradientContainer_"]::before,
+html.supercord-glass-mode [class*="gradientContainer_"]::after,
+html.supercord-glass-mode [class*="gradientContainer_"] > div:not(button):not([role="button"]),
+html.supercord-glass-mode [class*="root_"][class*="idle_"],
+html.supercord-glass-mode [class*="root_"][class*="idle_"]::before,
+html.supercord-glass-mode [class*="root_"][class*="idle_"]::after,
+html.supercord-glass-mode [class*="root_"][class*="video_"],
+html.supercord-glass-mode [class*="noChannel_"],
+html.supercord-glass-mode [class*="members_"],
+html.supercord-glass-mode [class*="membersWrap_"],
+html.supercord-glass-mode [class*="members_"] [class*="scroller_"],
+html.supercord-glass-mode [class*="container_"][class*="themed_"],
+html.supercord-glass-mode [class*="subtitleContainer_"],
+html.supercord-glass-mode [class*="title_"][class*="container_"],
+html.supercord-glass-mode [class*="bar_"][class*="systemBar_"],
+html.supercord-glass-mode [class*="titleBar_"],
+html.supercord-glass-mode [class*="nowPlayingColumn_"],
+html.supercord-glass-mode [class*="container_"][class*="tabBody_"],
+html.supercord-glass-mode [class*="peopleColumn_"],
+html.supercord-glass-mode [class*="chatGradient"],
+html.supercord-glass-mode [class*="gradientTop_"],
+html.supercord-glass-mode [class*="gradientBottom_"],
+html.supercord-glass-mode [class*="standardSidebarView_"],
+html.supercord-glass-mode [class*="contentRegion_"],
+html.supercord-glass-mode [class*="contentRegionScroller_"],
+html.supercord-glass-mode [class*="sidebarRegion_"],
+html.supercord-glass-mode [class*="sidebarRegionScroller_"] {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+/* Hide Discord's decorative animated purple/blue gradient layer and fixed-height SVG backdrop in empty voice channels */
+html.supercord-glass-mode [class*="pulseGradient_"],
+html.supercord-glass-mode [class*="pulseBackground_"],
+html.supercord-glass-mode [class*="gradientBackground_"] [class*="pulse"],
+html.supercord-glass-mode [class*="gradientBackground_"] > canvas,
+html.supercord-glass-mode [class*="callContainer_"] [class*="container_"]:has([class*="joinButton_"]) > svg,
+html.supercord-glass-mode [class*="callContainer_"] > [class*="root_"] > div > [class*="container_"] > svg {
+    display: none !important;
+}
+html.supercord-glass-mode [class*="gradientBackground_"],
+html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"] {
+    box-shadow: none !important;
+}
+
+/* Override Discord's inner theme variables so NO nested surface paints opaque black */
+html.supercord-glass-mode,
+html.supercord-glass-mode.theme-dark,
+html.supercord-glass-mode.theme-darker,
+html.supercord-glass-mode.theme-midnight,
+html.supercord-glass-mode.visual-refresh,
+html.supercord-glass-mode body,
+html.supercord-glass-mode #app-mount,
+html.supercord-glass-mode .theme-dark,
+html.supercord-glass-mode .theme-darker,
+html.supercord-glass-mode .theme-midnight,
+html.supercord-glass-mode .visual-refresh {
+    --background-primary: transparent !important;
+    --background-secondary: transparent !important;
+    --background-secondary-alt: rgba(0, 0, 0, 0.18) !important;
+    --background-tertiary: transparent !important;
+    --background-floating: rgba(0, 0, 0, 0.72) !important;
+    --bg-base-primary: transparent !important;
+    --bg-base-secondary: transparent !important;
+    --bg-base-tertiary: transparent !important;
+    --bg-base-low: transparent !important;
+    --bg-base-lower: transparent !important;
+    --bg-base-lowest: transparent !important;
+    --bg-overlay-chat: transparent !important;
+    --bg-overlay-app-frame: transparent !important;
+    --app-frame-background: transparent !important;
+    --home-background: transparent !important;
+    --channeltextarea-background: rgba(255, 255, 255, 0.06) !important;
+    --background-base-low: transparent !important;
+    --background-base-lower: transparent !important;
+    --background-base-lowest: transparent !important;
+    --background-gradient-low: transparent !important;
+    --background-gradient-lower: transparent !important;
+    --background-gradient-lowest: transparent !important;
+    --background-gradient-high: transparent !important;
+    --background-gradient-higher: transparent !important;
+    --background-gradient-highest: transparent !important;
+    --background-surface-high: rgba(0, 0, 0, 0.28) !important;
+    --background-surface-higher: rgba(0, 0, 0, 0.36) !important;
+    --background-surface-highest: rgba(0, 0, 0, 0.48) !important;
+    --chat-background-default: transparent !important;
+    --custom-channel-members-bg: transparent !important;
+    --custom-theme-background: transparent !important;
+    --background-gradient-chat: transparent !important;
+    --__header-bar-background: transparent !important;
+    --modal-background: rgba(0, 0, 0, 0.42) !important;
+    --modal-footer-background: rgba(0, 0, 0, 0.34) !important;
+}
+
+html.supercord-glass-mode .supercord-settings-dialog,
+html.supercord-glass-mode .supercord-settings-dialog > div,
+html.supercord-glass-mode .supercord-settings-dialog > div > div,
+html.supercord-glass-mode .supercord-settings-dialog [class*="modal"],
+html.supercord-glass-mode .supercord-settings-dialog [class*="root_"],
+html.supercord-glass-mode .supercord-settings-dialog [class*="content"],
+html.supercord-glass-mode .supercord-settings-dialog [class*="sidebar"],
+html.supercord-glass-mode .supercord-settings-dialog [class*="scroller"],
+html.supercord-glass-mode .supercord-settings-dialog [class*="panel"],
+html.supercord-glass-mode .supercord-settings-dialog [class*="header"],
+html.supercord-glass-mode .supercord-settings-dialog [class*="footer"],
+html.supercord-glass-mode .supercord-settings-dialog [role="tabpanel"],
+html.supercord-glass-mode #supercord-settings-page {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+/* Extra polish when ClearVision-v7 stylesheet is active */
+html.supercord-clearvision-style [role="dialog"],
+html.supercord-clearvision-style [class*="modal_"],
+html.supercord-clearvision-style [class*="popout_"],
+html.supercord-clearvision-style [class*="menu_"] {
+    border-radius: 10px !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.supercord-clearvision-style ::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    border-radius: 999px !important;
+}
+
+html.supercord-clearvision-style ::-webkit-scrollbar-track {
+    background-color: transparent !important;
+}
+
+/* Recommended Actions: compact temporary notice + top-bar alert icon & popover */
+.supercord-rec-notice {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px 11px;
+    border-radius: 8px;
+    background: rgba(12, 14, 20, 0.92);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    color: #f3f4f6;
+    font-size: 12.5px;
+    overflow: hidden;
+    animation: supercord-toast-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.supercord-rec-notice-stacked {
+    bottom: 94px;
+}
+
+.supercord-rec-notice-icon {
+    color: #fbbf24;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.supercord-rec-notice-icon svg {
+    width: 15px;
+    height: 15px;
+}
+
+.supercord-rec-notice-title {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.supercord-rec-notice-close {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 15px;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.supercord-rec-notice-close:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.supercord-rec-notice-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: #fbbf24;
+    transform-origin: left center;
+    animation-name: supercord-toast-countdown;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+}
+
+.supercord-alert-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 4px;
+    -webkit-app-region: no-drag;
+    flex-shrink: 0;
+}
+
+.supercord-alert-fixed {
+    position: fixed;
+    top: 6px;
+    right: 196px;
+    z-index: 10002;
+}
+
+html.platform-osx .supercord-alert-fixed,
+html.platform-linux .supercord-alert-fixed {
+    right: 12px;
+}
+
+.supercord-alert-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #fbbf24;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+    transition: background 120ms ease, color 120ms ease;
+}
+
+.supercord-alert-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fde68a;
+}
+
+.supercord-alert-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.supercord-alert-x {
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.52);
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    font-size: 11px;
+    line-height: 12px;
+    text-align: center;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+    transition: color 120ms ease;
+}
+
+.supercord-alert-x:hover {
+    color: #ffffff;
+}
+
+.supercord-alert-popover {
+    position: fixed;
+    z-index: 10003;
+    min-width: 220px;
+    max-width: 340px;
+    padding: 6px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    -webkit-app-region: no-drag;
+}
+
+.supercord-alert-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 8px;
+    border-radius: 5px;
+}
+
+.supercord-alert-row:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.supercord-alert-row-title {
+    font-size: 12.5px;
+    color: #e5e7eb;
+    white-space: nowrap;
+}
+
+.supercord-alert-apply-btn {
+    appearance: none;
+    border: none;
+    border-radius: 5px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #3b82f6;
+    color: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 120ms ease;
+}
+
+.supercord-alert-apply-btn:hover:not(:disabled) {
+    background: #2563eb;
+}
+
+.supercord-alert-apply-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

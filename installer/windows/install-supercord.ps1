@@ -27,7 +27,7 @@ $StateJson = Join-Path $DataDir "state.json"
 $LoaderPath = Join-Path $DataDir "supercord-loader.js"
 $LegacyCinemaCordDir = Join-Path $env:LOCALAPPDATA "CinemaCord"
 $LegacyCinemaCordDist = Join-Path $LegacyCinemaCordDir "addon-dist"
-$DiscordFlavors = @("Discord", "DiscordPTB", "DiscordCanary")
+$DiscordFlavors = @("Discord", "DiscordPTB", "DiscordCanary", "DiscordDevelopment")
 
 if (-not $LogFile) {
     $LogFile = Join-Path $DataDir "install.log"
@@ -725,7 +725,7 @@ if ($resolvedSrc -ne $resolvedDst) {
 } else {
     Write-Log "SourceDir == DataDir ($resolvedDst); skipping self-copy."
 }
-foreach ($reqFile in @("supercord-loader.js", "package.json", "manager\main.cjs", "manager\preload.js", "manager\renderer.js", "manager\renderer.css", "manager\zip.cjs")) {
+foreach ($reqFile in @("supercord-loader.js", "package.json", "manager\main.cjs", "manager\preload.js", "manager\renderer.js", "manager\renderer.css", "manager\zip.cjs", "manager\win-backdrop.exe")) {
     $fp = Join-Path $DataDir $reqFile
     Write-Log "Verify file: exists=$(Test-Path $fp) -> $fp"
 }
@@ -801,7 +801,11 @@ if (Test-Path $runtimeLog) {
 }
 
 if ($RestartDiscord) {
-    $runningFlavors = Stop-DiscordProcesses
+    $runningFlavors = if ($stoppedBeforeChain -and $stoppedBeforeChain.Count -gt 0) {
+        $stoppedBeforeChain
+    } else {
+        Stop-DiscordProcesses
+    }
     $launched = $false
     foreach ($inst in $discordInstalls) {
         if (($runningFlavors.Count -eq 0 -and $inst.Flavor -eq "Discord") -or ($runningFlavors -contains $inst.Flavor)) {

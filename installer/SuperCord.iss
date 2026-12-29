@@ -7,7 +7,7 @@
 
 #define MyAppName "SuperCord"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.1"
+  #define MyAppVersion "0.2.0"
 #endif
 #define MyAppPublisher "SavinCord"
 #define MyAppURL "https://github.com/MVP-Savyn/SuperCord"

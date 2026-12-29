@@ -40,6 +40,9 @@ mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr/share/supercord/manager" "$DEB_ROOT/u
 cp -f "$ROOT_DIR/package.json" "$DEB_ROOT/usr/share/supercord/"
 cp -f "$ROOT_DIR/supercord-loader.js" "$DEB_ROOT/usr/share/supercord/"
 cp -Rf "$ROOT_DIR/manager/"* "$DEB_ROOT/usr/share/supercord/manager/"
+rm -f \
+    "$DEB_ROOT/usr/share/supercord/manager/win-backdrop.cs" \
+    "$DEB_ROOT/usr/share/supercord/manager/win-backdrop.exe"
 cp -f "$ROOT_DIR/installer/linux/install.sh" "$DEB_ROOT/usr/bin/supercord-install"
 chmod 755 "$DEB_ROOT/usr/bin/supercord-install"
 

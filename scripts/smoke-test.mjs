@@ -176,7 +176,23 @@ Module._load = function (request) {
         return {
             app: { whenReady: () => Promise.resolve(), on: () => {}, setAppPath: () => {} },
             ipcMain: { on: () => {}, addListener: () => {}, handle: () => {}, removeHandler: () => {} },
-            session: { defaultSession: { webRequest: { onHeadersReceived: () => {} } } }
+            session: { defaultSession: { webRequest: { onHeadersReceived: () => {} } } },
+            BrowserWindow: class MockBaseBW {
+                constructor(opts) { this.opts = opts; }
+                on() {}
+                once() {}
+                isDestroyed() { return false; }
+                isMinimized() { return false; }
+                isMaximized() { return false; }
+                isVisible() { return true; }
+                minimize() {}
+                show() {}
+                showInactive() {}
+                restore() {}
+                maximize() {}
+                setOpacity() {}
+                setBackgroundMaterial() {}
+            }
         };
     }
     return origLoad.apply(this, arguments);
@@ -306,7 +322,285 @@ try {
     fs.rmSync(extBase, { recursive: true, force: true });
 }
 
-// 9. Installer artifacts exist
+// 9. Window transparency & startup guard tests
+assert.equal(loader.clampOpacity(0.1), 0.35);
+assert.equal(loader.clampOpacity(1.5), 1);
+assert.equal(loader.clampOpacity("0.88"), 0.88);
+assert.equal(loader.clampBgOpacity(-0.2), 0);
+assert.equal(loader.clampBgOpacity(1.4), 1);
+assert.equal(loader.clampBgOpacity("0.42"), 0.42);
+assert.equal(loader.clampBlurPx(-5), 0);
+assert.equal(loader.clampBlurPx(99), 40);
+assert.equal(loader.clampBlurPx("18.6"), 19);
+
+// Legacy mode migration -> new schema
+assert.deepEqual(loader.normalizeWindowConfig({ mode: "ACRYLIC", opacity: 0.8 }), {
+    realTransparency: true,
+    bgOpacity: 0.38,
+    perPanelOpacity: false,
+    blurEnabled: true,
+    blurPx: 14,
+    clearVisionStyle: false,
+    preventStartMinimized: true
+});
+assert.deepEqual(loader.normalizeWindowConfig({ mode: "bogus", preventStartMinimized: false }), {
+    realTransparency: false,
+    bgOpacity: 0.38,
+    perPanelOpacity: false,
+    blurEnabled: false,
+    blurPx: 14,
+    clearVisionStyle: false,
+    preventStartMinimized: false
+});
+assert.deepEqual(loader.normalizeWindowConfig({ realTransparency: true, bgOpacity: 0.25, perPanelOpacity: true, blurEnabled: true, blurPx: 22, clearVisionStyle: true }), {
+    realTransparency: true,
+    bgOpacity: 0.25,
+    perPanelOpacity: true,
+    blurEnabled: true,
+    blurPx: 22,
+    clearVisionStyle: true,
+    preventStartMinimized: true
+});
+
+const winOptsAcrylic = { transparent: true, backgroundColor: "#121214" };
+loader.applyWindowTransparencyOptions(winOptsAcrylic, { realTransparency: true, blurEnabled: true, bgOpacity: 0.35 }, "win32");
+assert.equal(winOptsAcrylic.transparent, false, "Must disable broken legacy transparent:true");
+assert.equal(winOptsAcrylic.backgroundMaterial, "acrylic", "Must set backgroundMaterial at creation so Chromium enables DirectComposition alpha");
+assert.equal(winOptsAcrylic.backgroundColor, "#00000000");
+assert.equal(winOptsAcrylic.thickFrame, true);
+assert.equal(winOptsAcrylic.hasShadow, true);
+
+const winOptsNoBlur = { transparent: true, backgroundMaterial: "acrylic" };
+loader.applyWindowTransparencyOptions(winOptsNoBlur, { realTransparency: true, blurEnabled: false, bgOpacity: 0.35 }, "win32");
+assert.equal(winOptsNoBlur.transparent, false);
+assert.equal(winOptsNoBlur.backgroundMaterial, "acrylic", "Must keep backgroundMaterial at creation so Chromium enables alpha");
+
+const winOptsMac = { transparent: true };
+loader.applyWindowTransparencyOptions(winOptsMac, { realTransparency: true, blurEnabled: true }, "darwin");
+assert.equal(winOptsMac.transparent, false);
+assert.equal(winOptsMac.vibrancy, "under-window");
+assert.equal(winOptsMac.visualEffectState, "active");
+
+const winOptsOff = { transparent: true };
+loader.applyWindowTransparencyOptions(winOptsOff, { realTransparency: false }, "win32");
+assert.equal(winOptsOff.transparent, true, "Off mode must leave window options untouched");
+
+const dsFix = loader.sanitizeDiscordSettingsObj({
+    IS_MINIMIZED: true,
+    START_MINIMIZED: true,
+    IS_MAXIMIZED: true,
+    WINDOW_BOUNDS: { x: -21, y: 35, width: 1920, height: 1050 }
+});
+assert.equal(dsFix.changed, true);
+assert.equal(dsFix.settings.IS_MINIMIZED, false);
+assert.equal(dsFix.settings.START_MINIMIZED, false);
+assert.equal(dsFix.settings.WINDOW_BOUNDS.x, 0);
+assert.equal(dsFix.settings.WINDOW_BOUNDS.y, 35);
+
+const vcTmp = fs.mkdtempSync(path.join(os.tmpdir(), "supercord-vc-"));
+try {
+    const vcSettingsPath = path.join(vcTmp, "Vencord", "settings", "settings.json");
+    fs.mkdirSync(path.dirname(vcSettingsPath), { recursive: true });
+    fs.writeFileSync(vcSettingsPath, JSON.stringify({ transparent: true, windowsMaterial: "acrylic", themeLinks: [] }));
+    const changed = manager.disableVencordNativeTransparency(vcTmp);
+    assert.equal(changed, true);
+    const updated = JSON.parse(fs.readFileSync(vcSettingsPath, "utf8"));
+    assert.equal(updated.transparent, false);
+    assert.equal(updated.windowsMaterial, "none");
+} finally {
+    fs.rmSync(vcTmp, { recursive: true, force: true });
+}
+
+// Test installBrowserWindowHook handles getter-only require.cache[electron].exports
+{
+    const origResolve = Module._resolveFilename;
+    const fakeElectronKey = "__fake_electron_module__";
+    Module._resolveFilename = function (request) {
+        if (request === "electron") return fakeElectronKey;
+        return origResolve.apply(this, arguments);
+    };
+    const prevEntry = require.cache[fakeElectronKey];
+    class FakeBW {
+        constructor(opts) { this.opts = opts; }
+        on() {}
+        once() {}
+        isDestroyed() { return false; }
+        isMinimized() { return false; }
+        isMaximized() { return false; }
+        isVisible() { return true; }
+        minimize() {}
+        show() {}
+        showInactive() {}
+        restore() {}
+        maximize() {}
+        setOpacity() {}
+        setBackgroundMaterial() {}
+    }
+    const fakeElectron = { BrowserWindow: FakeBW };
+    const getterEntry = {};
+    Object.defineProperty(getterEntry, "exports", {
+        configurable: true,
+        enumerable: true,
+        get() { return fakeElectron; }
+    });
+    require.cache[fakeElectronKey] = getterEntry;
+    delete globalThis.__SUPERCORD_BW_HOOKED__;
+    try {
+        const hooked = loader.installBrowserWindowHook({ mode: "acrylic", opacity: 0.92, preventStartMinimized: true }, {});
+        assert.equal(hooked, true, "installBrowserWindowHook must succeed even when cache.exports is getter-only");
+        assert.notEqual(require.cache[fakeElectronKey].exports.BrowserWindow, FakeBW, "BrowserWindow must be wrapped");
+        const testWin = new (require.cache[fakeElectronKey].exports.BrowserWindow)({
+            title: "Discord",
+            transparent: true,
+            webPreferences: { preload: "preload.js" }
+        });
+        assert.equal(testWin.opts.transparent, false, "Wrapped BrowserWindow must force transparent=false");
+        assert.equal(testWin.opts.backgroundMaterial, "acrylic", "Wrapped BrowserWindow must enable DirectComposition alpha at creation before win-backdrop.exe runs");
+        assert.equal(testWin.opts.backgroundColor, "#00000000");
+    } finally {
+        delete globalThis.__SUPERCORD_BW_HOOKED__;
+        Module._resolveFilename = origResolve;
+        if (prevEntry) require.cache[fakeElectronKey] = prevEntry;
+        else delete require.cache[fakeElectronKey];
+    }
+}
+
+// 10. Static regression guards for transparency & focus stability
+{
+    const loaderSrc = fs.readFileSync(path.join(root, "supercord-loader.js"), "utf8");
+    const mainSrc = fs.readFileSync(path.join(root, "manager", "main.cjs"), "utf8");
+    const cssSrc = fs.readFileSync(path.join(root, "manager", "renderer.css"), "utf8");
+    const renSrc = fs.readFileSync(path.join(root, "manager", "renderer.js"), "utf8");
+
+    assert.equal(loaderSrc.includes("reapplyMaterial"), false, "Must not re-apply Electron DWM material after window creation");
+    assert.equal(loaderSrc.includes("this.setBackgroundMaterial("), false, "Must never call setBackgroundMaterial after window creation");
+    assert.ok(loaderSrc.includes("win-backdrop.exe"), "Must wire Win32 WCA win-backdrop.exe helper");
+    assert.ok(loaderSrc.includes("applyWin32AcrylicBackdrop"), "Must define and call applyWin32AcrylicBackdrop");
+    assert.ok(fs.statSync(path.join(root, "manager", "win-backdrop.cs")).size > 1000, "win-backdrop.cs must exist");
+    assert.ok(fs.statSync(path.join(root, "manager", "win-backdrop.exe")).size > 2000, "win-backdrop.exe must exist");
+    assert.equal(mainSrc.includes("function applyLiveWindowConfig"), false, "Dead applyLiveWindowConfig must be removed");
+    assert.ok(cssSrc.includes("--background-gradient-lower: transparent !important;"), "Must clear Discord Visual Refresh gradient tokens");
+    assert.ok(cssSrc.includes("--background-gradient-highest: transparent !important;"), "Must clear Discord Visual Refresh panels gradient token");
+    assert.ok(cssSrc.includes('[class*="sidebar_"]::after'), "Must clear Discord sidebar ::after pseudo-element");
+    assert.ok(renSrc.includes("supercord-glass-overrides"), "Must keep glass overrides stylesheet after ClearVision-v7");
+    assert.ok(renSrc.includes("observeHeadForGlassCascade"), "Must observe document.head so lazy stylesheets never override glass CSS");
+    assert.ok(renSrc.includes("--modal-background: rgba(0, 0, 0, 0.42) !important;"), "Must override Discord modal background token");
+    assert.ok(renSrc.includes("if (!bootRealTransparency || !clearVisionCssCache) return;"), "syncClearVisionStylesheet must guard on bootRealTransparency");
+    assert.ok(renSrc.includes("scStructKey"), "Settings page must update in-place without wiping slider drags");
+}
+
+// 10b. MotionWM portable TOML detection & native renderer patch
+{
+    const sampleHybrid = "[layout]\r\nfocus_follows_cursor = true\r\n\r\n[motion]\r\nenabled = true\r\n# renderer = \"legacy\"\r\nrenderer = \"hybrid\"\r\ncompositor_slides = true\r\n";
+    const patchedHybrid = manager.patchMotionWmConfigToml(sampleHybrid);
+    assert.equal(patchedHybrid.changed, true);
+    assert.equal(patchedHybrid.previousRenderer, "hybrid");
+    assert.ok(patchedHybrid.content.includes('renderer = "native"'));
+    assert.ok(patchedHybrid.content.includes("\r\n"), "Must preserve CRLF line endings");
+    assert.equal(manager.parseMotionWmRenderer(patchedHybrid.content), "native");
+    assert.equal(manager.patchMotionWmConfigToml(patchedHybrid.content).changed, false);
+
+    const sampleCommented = "[motion]\nenabled = true\n# renderer = \"hybrid\"\n";
+    const patchedCommented = manager.patchMotionWmConfigToml(sampleCommented);
+    assert.equal(patchedCommented.changed, true);
+    assert.equal(manager.parseMotionWmRenderer(patchedCommented.content), "native");
+
+    const sampleMissingSection = "[layout]\nstyle = \"hyprland\"\n";
+    const patchedMissing = manager.patchMotionWmConfigToml(sampleMissingSection);
+    assert.equal(patchedMissing.changed, true);
+    assert.equal(manager.parseMotionWmRenderer(patchedMissing.content), "native");
+
+    const tmpCfgBase = fs.mkdtempSync(path.join(os.tmpdir(), "sc-mwm-test-"));
+    try {
+        assert.deepEqual(manager.readMotionWmStatus(tmpCfgBase), { detected: false, renderer: null, isFixed: false });
+        if (process.platform === "win32") {
+            const mwmDir = path.join(tmpCfgBase, "MotionWM");
+            fs.mkdirSync(mwmDir, { recursive: true });
+            const cfgFile = path.join(mwmDir, "config.toml");
+            fs.writeFileSync(cfgFile, sampleHybrid, "utf8");
+            assert.deepEqual(manager.readMotionWmStatus(tmpCfgBase), { detected: true, renderer: "hybrid", isFixed: false });
+            const fixedRes = await manager.applyMotionWmNativeRenderer(tmpCfgBase, () => {}, { skipReload: true });
+            assert.equal(fixedRes.ok, true);
+            assert.equal(fixedRes.changed, true);
+            assert.equal(fixedRes.status.isFixed, true);
+            assert.equal(fs.existsSync(`${cfgFile}.supercord.bak`), true, "Must create backup once");
+        }
+    } finally {
+        fs.rmSync(tmpCfgBase, { recursive: true, force: true });
+    }
+}
+
+// 10c. Cross-platform transparency options & packaging checks
+{
+    const winOpts = loader.applyWindowTransparencyOptions({ transparent: true }, { realTransparency: true }, "win32");
+    assert.equal(winOpts.transparent, false);
+    assert.equal(winOpts.backgroundMaterial, "acrylic");
+    assert.equal(winOpts.backgroundColor, "#00000000");
+
+    const macOpts = loader.applyWindowTransparencyOptions({ transparent: true }, { realTransparency: true }, "darwin");
+    assert.equal(macOpts.transparent, false);
+    assert.equal(macOpts.vibrancy, "under-window");
+    assert.equal(macOpts.visualEffectState, "active");
+    assert.equal(macOpts.backgroundColor, "#00000000");
+
+    const linuxOpts = loader.applyWindowTransparencyOptions({ transparent: false }, { realTransparency: true }, "linux");
+    assert.equal(linuxOpts.transparent, true);
+    assert.equal(linuxOpts.backgroundColor, "#00000000");
+    assert.equal(linuxOpts.backgroundMaterial, undefined);
+
+    const ps1Src = fs.readFileSync(path.join(root, "installer", "windows", "install-supercord.ps1"), "utf8");
+    assert.ok(ps1Src.includes("manager\\win-backdrop.exe"), "Windows installer must verify win-backdrop.exe");
+
+    const macBuildSrc = fs.readFileSync(path.join(root, "installer", "macos", "build-macos-pkg.sh"), "utf8");
+    assert.ok(macBuildSrc.includes("win-backdrop.exe"), "macOS pkg build must strip Windows-only win-backdrop helper");
+
+    const linuxBuildSrc = fs.readFileSync(path.join(root, "installer", "linux", "build-linux-pkgs.sh"), "utf8");
+    assert.ok(linuxBuildSrc.includes("win-backdrop.exe"), "Linux pkg build must strip Windows-only win-backdrop helper");
+
+    const renSrc = fs.readFileSync(path.join(root, "manager", "renderer.js"), "utf8");
+    assert.ok(renSrc.includes("winRealTransDescMac") && renSrc.includes("winRealTransDescLinux"), "Must have platform-aware transparency descriptions");
+    assert.ok(renSrc.includes("isWindowsPlatform"), "Must gate MotionWM row to Windows only");
+}
+
+// 10d. Security, leak, and release-consistency regression checks
+{
+    assert.equal(manager.parseTagFromLocation("https://github.com/a/b/releases/tag/v1.2.3"), "v1.2.3");
+    assert.equal(manager.parseTagFromLocation("https://github.com/a/b/releases/tag/..%2FOtherPlugin%2F1.0.0"), null);
+    assert.equal(manager.parseTagFromLocation("https://github.com/a/b/releases/tag/.."), null);
+
+    const dottedToml = 'motion.renderer = "hybrid"\n';
+    const dottedPatched = manager.patchMotionWmConfigToml(dottedToml);
+    assert.equal(dottedPatched.changed, true);
+    assert.ok(dottedPatched.content.includes('motion.renderer = "native"'));
+    assert.ok(!dottedPatched.content.includes("[motion]"), "Must not append duplicate [motion] section for dotted key");
+
+    const inlineToml = 'motion = { renderer = "hybrid", gaps = 8 }\n';
+    const inlinePatched = manager.patchMotionWmConfigToml(inlineToml);
+    assert.equal(inlinePatched.changed, true);
+    assert.ok(inlinePatched.content.includes('renderer = "native"'));
+    assert.ok(!inlinePatched.content.includes("[motion]"), "Must not append duplicate [motion] section for inline table");
+
+    assert.equal(loader.normalizeWindowConfig({ bgOpacity: "" }).bgOpacity, 0.38);
+    assert.equal(loader.normalizeWindowConfig({ bgOpacity: null }).bgOpacity, 0.38);
+    assert.equal(loader.normalizeWindowConfig({ bgOpacity: false }).bgOpacity, 0.38);
+
+    const pkgVer = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
+    const mainSrc = fs.readFileSync(path.join(root, "manager", "main.cjs"), "utf8");
+    const issSrc = fs.readFileSync(path.join(root, "installer", "SuperCord.iss"), "utf8");
+    const renSrc = fs.readFileSync(path.join(root, "manager", "renderer.js"), "utf8");
+    const cssSrc2 = fs.readFileSync(path.join(root, "manager", "renderer.css"), "utf8");
+    assert.ok(mainSrc.includes(`SuperCord-Manager/${pkgVer}`), "USER_AGENT must match package.json version");
+    assert.ok(issSrc.includes(`#define MyAppVersion "${pkgVer}"`), "SuperCord.iss version must match package.json");
+    assert.ok(renSrc.includes(`version: "${pkgVer}"`), "renderer.js fallback version must match package.json");
+    assert.ok(!renSrc.includes('role="dialog"]:has(#supercord-settings-nav-item)'), "Redundant :has(#supercord-settings-nav-item) selector must stay removed from renderer.js");
+    assert.ok(!cssSrc2.includes(":has(#supercord-settings-nav-item)"), "Redundant :has(#supercord-settings-nav-item) must stay removed from renderer.css");
+    assert.ok(renSrc.includes('has([class*="joinButton_"]) > svg'), "Must hide fixed-height SVG backdrop in empty voice channels");
+    assert.ok(!renSrc.includes("function createLangSwitcher("), "Dead createLangSwitcher must stay removed");
+    assert.ok(renSrc.includes('mwmInfo.className = "supercord-dc-row-text"'), "MotionWM row must use supercord-dc-row-text");
+    assert.ok(renSrc.includes('const isWindowsPlatform = uiState.platform === "win32"'), "MotionWM row must strictly check win32");
+}
+
+// 11. Installer artifacts exist
 assert.ok(fs.statSync(path.join(root, "installer", "SuperCord.iss")).size > 1000);
 assert.ok(fs.statSync(path.join(root, "installer", "windows", "install-supercord.ps1")).size > 5000);
 assert.ok(fs.statSync(path.join(root, "installer", "macos", "postinstall")).size > 2000);

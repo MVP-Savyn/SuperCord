@@ -94,11 +94,12 @@ function parseCentralDirectory(buf) {
     }
 
     const entries = [];
+    const seenPaths = new Set();
     let pos = cdOffset;
     let totalDeclaredBytes = 0;
 
     for (let i = 0; i < entryCount; i++) {
-        if (pos + 46 > buf.length || buf.readUInt32LE(pos) !== SIG_CENTRAL) {
+        if (pos + 46 > cdOffset + cdSize || buf.readUInt32LE(pos) !== SIG_CENTRAL) {
             throw new Error(`Invalid ZIP file: corrupt Central Directory entry at index ${i}.`);
         }
         const flags = buf.readUInt16LE(pos + 8);
@@ -114,12 +115,22 @@ function parseCentralDirectory(buf) {
 
         const nameStart = pos + 46;
         const nameEnd = nameStart + nameLen;
-        if (nameEnd > buf.length) {
+        if (nameEnd > cdOffset + cdSize) {
             throw new Error("Invalid ZIP file: truncated entry name.");
+        }
+        if (flags & 0x0001) {
+            throw new Error("Invalid ZIP file: encrypted entries are not supported.");
         }
         const isUtf8 = Boolean(flags & 0x0800);
         const rawName = buf.toString(isUtf8 ? "utf8" : "latin1", nameStart, nameEnd);
         const { isDir, relPath } = sanitizeZipEntryPath(rawName);
+        if (relPath && !isDir) {
+            const normKey = relPath.toLowerCase();
+            if (seenPaths.has(normKey)) {
+                throw new Error(`Invalid ZIP file: duplicate entry ${rawName}`);
+            }
+            seenPaths.add(normKey);
+        }
 
         // Reject Unix symlinks (S_IFLNK = 0o120000)
         const unixMode = (extAttrs >>> 16) & 0xffff;
@@ -151,7 +162,7 @@ function parseCentralDirectory(buf) {
         pos = nameEnd + extraLen + commentLen;
     }
 
-    return entries;
+    return { entries, cdOffset };
 }
 
 /**
@@ -160,7 +171,7 @@ function parseCentralDirectory(buf) {
  */
 function extractZipSafe(zipPath, destDir) {
     const buf = fs.readFileSync(zipPath);
-    const entries = parseCentralDirectory(buf);
+    const { entries, cdOffset } = parseCentralDirectory(buf);
     const resolvedDest = path.resolve(destDir);
     fs.mkdirSync(resolvedDest, { recursive: true });
 
@@ -180,14 +191,14 @@ function extractZipSafe(zipPath, destDir) {
         }
 
         const lo = entry.localOffset;
-        if (lo + 30 > buf.length || buf.readUInt32LE(lo) !== SIG_LOCAL) {
+        if (lo + 30 > cdOffset || buf.readUInt32LE(lo) !== SIG_LOCAL) {
             throw new Error(`Invalid ZIP file: corrupt local header for ${entry.rawName}`);
         }
         const localNameLen = buf.readUInt16LE(lo + 26);
         const localExtraLen = buf.readUInt16LE(lo + 28);
         const dataStart = lo + 30 + localNameLen + localExtraLen;
         const dataEnd = dataStart + entry.compSize;
-        if (dataEnd > buf.length) {
+        if (dataEnd > cdOffset) {
             throw new Error(`Invalid ZIP file: truncated data for ${entry.rawName}`);
         }
 
@@ -196,7 +207,9 @@ function extractZipSafe(zipPath, destDir) {
         if (entry.method === 0) {
             plainData = compData;
         } else {
-            plainData = zlib.inflateRawSync(compData, { maxOutputLength: MAX_TOTAL_BYTES });
+            const remaining = Math.max(0, MAX_TOTAL_BYTES - totalBytes);
+            const maxOut = Math.min(entry.uncompSize + 1, remaining);
+            plainData = zlib.inflateRawSync(compData, { maxOutputLength: maxOut });
         }
 
         if (plainData.length !== entry.uncompSize) {
@@ -215,7 +228,7 @@ function extractZipSafe(zipPath, destDir) {
         fs.writeFileSync(targetPath, plainData);
 
         if (process.platform !== "win32") {
-            const isExec = (entry.unixMode & 0o111) !== 0 || /^bin\//i.test(entry.relPath);
+            const isExec = (entry.unixMode & 0o111) !== 0 || /(^|\/)bin\//i.test(entry.relPath);
             if (isExec) {
                 try { fs.chmodSync(targetPath, 0o755); } catch {}
             }

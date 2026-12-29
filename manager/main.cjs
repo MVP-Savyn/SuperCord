@@ -6,9 +6,10 @@
  */
 "use strict";
 
-const { execFileSync } = require("node:child_process");
+const { execFile, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const https = require("node:https");
+const os = require("node:os");
 const path = require("node:path");
 const { extractZipSafe } = require("./zip.cjs");
 
@@ -18,12 +19,431 @@ const SUPERCORD_REPO = "MVP-Savyn/SuperCord";
 const SUPERCORD_REPO_URL = `https://github.com/${SUPERCORD_REPO}`;
 const SUPERCORD_PAGES_URL = "https://mvp-savyn.github.io/SuperCord/";
 const DISCOVERY_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const USER_AGENT = "SuperCord-Manager/0.1.1";
+const USER_AGENT = "SuperCord-Manager/0.2.0";
 const MIN_ZIP_BYTES = 1024;
 const MAX_DOWNLOAD_BYTES = 250 * 1024 * 1024; // 250 MB safety ceiling
+const MAX_JSON_BYTES = 4 * 1024 * 1024; // 4 MB safety ceiling
 
 let cachedSuperCordHomeUrl = null;
 let cachedSuperCordHomeCheckedAt = 0;
+
+const VALID_WINDOW_MODES = new Set(["off", "acrylic", "mica", "tabbed", "opacity"]);
+const VALID_WIN_MATERIALS = new Set(["acrylic", "mica", "tabbed"]);
+
+function toFiniteNumberOrNull(val) {
+    if (val === null || val === undefined || val === "" || typeof val === "boolean") return null;
+    const num = Number(val);
+    return Number.isFinite(num) ? num : null;
+}
+
+function clampOpacity(val) {
+    const num = toFiniteNumberOrNull(val);
+    if (num === null) return 0.92;
+    return Math.min(1, Math.max(0.35, Math.round(num * 100) / 100));
+}
+
+function clampBgOpacity(val) {
+    const num = toFiniteNumberOrNull(val);
+    if (num === null) return 0.38;
+    return Math.min(1, Math.max(0, Math.round(num * 100) / 100));
+}
+
+function clampBlurPx(val) {
+    const num = toFiniteNumberOrNull(val);
+    if (num === null) return 14;
+    return Math.min(40, Math.max(0, Math.round(num)));
+}
+
+function normalizeWindowConfig(raw) {
+    const src = (raw && typeof raw === "object") ? raw : {};
+    const legacyMode = typeof src.mode === "string" && VALID_WINDOW_MODES.has(src.mode.toLowerCase())
+        ? src.mode.toLowerCase()
+        : "off";
+    const realTransparency = typeof src.realTransparency === "boolean"
+        ? src.realTransparency
+        : legacyMode !== "off";
+    const blurEnabled = typeof src.blurEnabled === "boolean"
+        ? src.blurEnabled
+        : VALID_WIN_MATERIALS.has(legacyMode);
+    return {
+        realTransparency,
+        bgOpacity: clampBgOpacity(src.bgOpacity !== undefined ? src.bgOpacity : 0.38),
+        perPanelOpacity: Boolean(src.perPanelOpacity),
+        blurEnabled,
+        blurPx: clampBlurPx(src.blurPx !== undefined ? src.blurPx : 14),
+        clearVisionStyle: Boolean(src.clearVisionStyle),
+        preventStartMinimized: src.preventStartMinimized !== false
+    };
+}
+
+function findVencordSettingsPaths(configBaseDir) {
+    const bases = [];
+    if (configBaseDir) bases.push(configBaseDir);
+    if (process.platform === "linux") {
+        bases.push(
+            path.join(os.homedir(), ".var", "app", "com.discordapp.Discord", "config"),
+            path.join(os.homedir(), ".var", "app", "com.discordapp.DiscordPTB", "config"),
+            path.join(os.homedir(), ".var", "app", "com.discordapp.DiscordCanary", "config")
+        );
+    }
+    const found = [];
+    for (const base of bases) {
+        for (const name of ["Vencord", "Equicord"]) {
+            const p = path.join(base, name, "settings", "settings.json");
+            if (fs.existsSync(p) && !found.includes(p)) found.push(p);
+        }
+    }
+    return found;
+}
+
+function readVencordTransparencyFlag(configBaseDir) {
+    for (const p of findVencordSettingsPaths(configBaseDir)) {
+        const obj = readJsonSafe(p, null);
+        if (obj && obj.transparent === true) return true;
+    }
+    return false;
+}
+
+function disableVencordNativeTransparency(configBaseDir, log = () => {}) {
+    let changed = false;
+    for (const p of findVencordSettingsPaths(configBaseDir)) {
+        const obj = readJsonSafe(p, null);
+        if (!obj || typeof obj !== "object") continue;
+        let dirty = false;
+        if (obj.transparent === true) {
+            obj.transparent = false;
+            dirty = true;
+        }
+        if (obj.windowsMaterial && obj.windowsMaterial !== "none") {
+            obj.windowsMaterial = "none";
+            dirty = true;
+        }
+        if (dirty) {
+            writeJsonAtomic(p, obj);
+            changed = true;
+            log(`Disabled native Vencord/Equicord transparency in ${p}`);
+        }
+    }
+    return changed;
+}
+
+function sanitizeDiscordSettingsFiles(configBaseDir, log = () => {}) {
+    const candidates = [];
+    if (configBaseDir) {
+        for (const d of ["discord", "discordptb", "discordcanary", "discorddevelopment"]) {
+            candidates.push(path.join(configBaseDir, d, "settings.json"));
+        }
+    }
+    if (process.platform === "linux") {
+        candidates.push(
+            path.join(os.homedir(), ".var", "app", "com.discordapp.Discord", "config", "discord", "settings.json"),
+            path.join(os.homedir(), ".var", "app", "com.discordapp.DiscordPTB", "config", "discordptb", "settings.json"),
+            path.join(os.homedir(), ".var", "app", "com.discordapp.DiscordCanary", "config", "discordcanary", "settings.json")
+        );
+    }
+    let changedAny = false;
+    for (const p of candidates) {
+        if (!fs.existsSync(p)) continue;
+        const obj = readJsonSafe(p, null);
+        if (!obj || typeof obj !== "object") continue;
+        let dirty = false;
+        if (obj.IS_MINIMIZED === true) { obj.IS_MINIMIZED = false; dirty = true; }
+        if (obj.START_MINIMIZED === true) { obj.START_MINIMIZED = false; dirty = true; }
+        if (obj.WINDOW_BOUNDS && typeof obj.WINDOW_BOUNDS === "object") {
+            if (typeof obj.WINDOW_BOUNDS.x === "number" && (obj.WINDOW_BOUNDS.x <= -30000 || (obj.WINDOW_BOUNDS.x < -12 && obj.WINDOW_BOUNDS.x > -200))) {
+                obj.WINDOW_BOUNDS.x = 0; dirty = true;
+            }
+            if (typeof obj.WINDOW_BOUNDS.y === "number" && (obj.WINDOW_BOUNDS.y <= -30000 || (obj.WINDOW_BOUNDS.y < -12 && obj.WINDOW_BOUNDS.y > -200))) {
+                obj.WINDOW_BOUNDS.y = 0; dirty = true;
+            }
+        }
+        if (dirty) {
+            writeJsonAtomic(p, obj);
+            changedAny = true;
+            log(`Sanitized Discord startup settings in ${p}`);
+        }
+    }
+    return changedAny;
+}
+
+function getMotionWmConfigPath(configBaseDir) {
+    if (process.platform !== "win32") return null;
+    const base = configBaseDir || process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+    return path.join(base, "MotionWM", "config.toml");
+}
+
+function getMotionWmExeCandidates() {
+    if (process.platform !== "win32") return [];
+    const localBase = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
+    const candidates = [
+        path.join(localBase, "Programs", "MotionWM", "motionwm.exe"),
+        path.join(process.env.ProgramFiles || "C:\\Program Files", "MotionWM", "motionwm.exe")
+    ];
+    return candidates;
+}
+
+function parseMotionWmRenderer(rawText) {
+    if (typeof rawText !== "string") return null;
+    const lines = rawText.split(/\r?\n/);
+    let inMotion = false;
+    let seenAnySection = false;
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) continue;
+        const sec = trimmed.match(/^\[([^\]]+)\]/);
+        if (sec) {
+            seenAnySection = true;
+            inMotion = sec[1].trim().toLowerCase() === "motion";
+            continue;
+        }
+        if (!seenAnySection) {
+            const dotted = trimmed.match(/^motion\.renderer\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s#]+))/i);
+            if (dotted) {
+                return String(dotted[1] ?? dotted[2] ?? dotted[3]).trim().toLowerCase();
+            }
+            const inline = trimmed.match(/^motion\s*=\s*\{[^}]*\brenderer\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,}#]+))/i);
+            if (inline) {
+                return String(inline[1] ?? inline[2] ?? inline[3]).trim().toLowerCase();
+            }
+            continue;
+        }
+        if (!inMotion) continue;
+        const m = trimmed.match(/^renderer\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s#]+))/);
+        if (m) {
+            return String(m[1] ?? m[2] ?? m[3]).trim().toLowerCase();
+        }
+    }
+    return null;
+}
+
+function patchMotionWmConfigToml(rawText) {
+    const src = typeof rawText === "string" ? rawText : "";
+    const eol = src.includes("\r\n") ? "\r\n" : "\n";
+    const lines = src.split(/\r?\n/);
+    let sectionStart = -1;
+    let activeIdx = -1;
+    let commentedIdx = -1;
+    let dottedIdx = -1;
+    let inlineIdx = -1;
+    let seenAnySection = false;
+    let previousRenderer = null;
+
+    for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+        if (/^\[[^\]]+\]/.test(trimmed) && !trimmed.startsWith("#")) {
+            seenAnySection = true;
+            const secName = trimmed.match(/^\[([^\]]+)\]/)[1].trim().toLowerCase();
+            if (sectionStart !== -1) break;
+            if (secName === "motion") sectionStart = i;
+            continue;
+        }
+        if (!seenAnySection) {
+            const dMatch = trimmed.match(/^motion\.renderer\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s#]+))/i);
+            if (dMatch) {
+                previousRenderer = String(dMatch[1] ?? dMatch[2] ?? dMatch[3]).trim().toLowerCase();
+                dottedIdx = i;
+                break;
+            }
+            const inMatch = trimmed.match(/^motion\s*=\s*\{[^}]*\brenderer\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s,}#]+))/i);
+            if (inMatch) {
+                previousRenderer = String(inMatch[1] ?? inMatch[2] ?? inMatch[3]).trim().toLowerCase();
+                inlineIdx = i;
+                break;
+            }
+            continue;
+        }
+        if (sectionStart === -1) continue;
+        if (/^renderer\s*=/.test(trimmed)) {
+            const m = trimmed.match(/^renderer\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s#]+))/);
+            previousRenderer = m ? String(m[1] ?? m[2] ?? m[3]).trim().toLowerCase() : null;
+            activeIdx = i;
+            break;
+        }
+        if (commentedIdx === -1 && /^#\s*renderer\s*=/.test(trimmed)) {
+            commentedIdx = i;
+        }
+    }
+
+    if (previousRenderer === "native") {
+        return { changed: false, content: src, previousRenderer };
+    }
+
+    if (dottedIdx !== -1) {
+        lines[dottedIdx] = lines[dottedIdx].replace(
+            /^(\s*motion\.renderer\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s#]+)/i,
+            '$1"native"'
+        );
+    } else if (inlineIdx !== -1) {
+        lines[inlineIdx] = lines[inlineIdx].replace(
+            /(\brenderer\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s,}#]+)/i,
+            '$1"native"'
+        );
+    } else if (activeIdx !== -1) {
+        const line = lines[activeIdx];
+        const replaced = line.replace(
+            /^(\s*renderer\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s#]+)/,
+            '$1"native"'
+        );
+        lines[activeIdx] = replaced;
+    } else if (sectionStart !== -1) {
+        const insertAt = commentedIdx !== -1 ? commentedIdx + 1 : sectionStart + 1;
+        lines.splice(insertAt, 0, 'renderer = "native"');
+    } else {
+        while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+        if (lines.length > 0) lines.push("");
+        lines.push("[motion]");
+        lines.push('renderer = "native"');
+        lines.push("");
+    }
+
+    const nextContent = lines.join(eol);
+    return {
+        changed: nextContent !== src,
+        content: nextContent,
+        previousRenderer
+    };
+}
+
+function readMotionWmStatus(configBaseDir) {
+    const configPath = getMotionWmConfigPath(configBaseDir);
+    if (!configPath) {
+        return { detected: false, renderer: null, isFixed: false };
+    }
+    try {
+        if (!fs.existsSync(configPath)) {
+            return { detected: false, renderer: null, isFixed: false };
+        }
+        const raw = fs.readFileSync(configPath, "utf8").replace(/^\uFEFF/, "");
+        const renderer = parseMotionWmRenderer(raw);
+        return {
+            detected: true,
+            renderer,
+            isFixed: renderer === "native"
+        };
+    } catch {
+        return { detected: false, renderer: null, isFixed: false };
+    }
+}
+
+function reloadMotionWmLive(log = () => {}) {
+    return new Promise((resolve) => {
+        const candidates = getMotionWmExeCandidates();
+        const exe = candidates.find(p => fs.existsSync(p));
+        if (!exe) return resolve(false);
+        try {
+            execFile(exe, ["reload"], { windowsHide: true, timeout: 4000 }, (err) => {
+                if (err) {
+                    log(`MotionWM reload skipped: ${err.message}`);
+                    resolve(false);
+                } else {
+                    log(`MotionWM reloaded cleanly via ${exe}`);
+                    resolve(true);
+                }
+            });
+        } catch {
+            resolve(false);
+        }
+    });
+}
+
+async function applyMotionWmNativeRenderer(configBaseDir, log = () => {}, opts = {}) {
+    const configPath = getMotionWmConfigPath(configBaseDir);
+    if (!configPath || !fs.existsSync(configPath)) {
+        return {
+            ok: false,
+            error: "MotionWM config.toml not found",
+            changed: false,
+            reloaded: false,
+            status: { detected: false, renderer: null, isFixed: false }
+        };
+    }
+    const raw = fs.readFileSync(configPath, "utf8").replace(/^\uFEFF/, "");
+    const patched = patchMotionWmConfigToml(raw);
+    if (patched.changed) {
+        const backupPath = `${configPath}.supercord.bak`;
+        try {
+            if (!fs.existsSync(backupPath)) {
+                fs.copyFileSync(configPath, backupPath);
+            }
+        } catch (err) {
+            log(`WARN MotionWM backup failed: ${err?.message || err}`);
+        }
+        fs.mkdirSync(path.dirname(configPath), { recursive: true });
+        const tmpPath = `${configPath}.${process.pid}.tmp`;
+        try {
+            fs.writeFileSync(tmpPath, patched.content, "utf8");
+            fs.renameSync(tmpPath, configPath);
+        } catch (err) {
+            try { fs.unlinkSync(tmpPath); } catch {}
+            throw err;
+        }
+        log(`Updated MotionWM renderer ${patched.previousRenderer || "unset"} -> native in ${configPath}`);
+    }
+    const reloaded = opts?.skipReload ? false : await reloadMotionWmLive(log);
+    return {
+        ok: true,
+        changed: patched.changed,
+        reloaded,
+        status: readMotionWmStatus(configBaseDir)
+    };
+}
+
+const CLEARVISION_CSS_URL = "https://clearvision.github.io/ClearVision-v7/main.css";
+
+function httpsGetText(url, timeoutMs = 12_000, maxRedirects = 8, deadlineMs = null) {
+    const deadline = deadlineMs || (Date.now() + timeoutMs);
+    return new Promise((resolve, reject) => {
+        let safeUrl;
+        try { safeUrl = assertHttpsUrl(url); } catch (err) { return reject(err); }
+        const remaining = Math.max(500, deadline - Date.now());
+        if (Date.now() >= deadline) {
+            return reject(new Error(`Timeout requesting ${safeUrl}`));
+        }
+        const req = https.get(safeUrl, {
+            headers: {
+                "User-Agent": USER_AGENT,
+                "Accept": "text/css,*/*;q=0.8"
+            },
+            timeout: remaining
+        }, res => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume();
+                if (maxRedirects <= 0) {
+                    return reject(new Error(`Too many redirects requesting ${safeUrl}`));
+                }
+                let nextUrl;
+                try { nextUrl = new URL(res.headers.location, safeUrl).toString(); } catch (err) { return reject(err); }
+                return httpsGetText(nextUrl, timeoutMs, maxRedirects - 1, deadline).then(resolve, reject);
+            }
+            const contentType = String(res.headers["content-type"] || "").toLowerCase();
+            if (contentType && !contentType.includes("css") && !contentType.includes("text/plain") && contentType.includes("html")) {
+                res.resume();
+                return reject(new Error(`Unexpected content-type "${contentType}" from ${safeUrl}`));
+            }
+            const chunks = [];
+            let total = 0;
+            res.on("data", c => {
+                total += c.length;
+                if (total > 2 * 1024 * 1024) {
+                    req.destroy(new Error("CSS response too large"));
+                    return;
+                }
+                chunks.push(c);
+            });
+            res.on("error", reject);
+            res.on("aborted", () => reject(new Error(`Connection aborted for ${safeUrl}`)));
+            res.on("end", () => {
+                if (res.statusCode >= 200 && res.statusCode < 300) {
+                    resolve(Buffer.concat(chunks).toString("utf8"));
+                } else {
+                    reject(new Error(`HTTP ${res.statusCode} from ${safeUrl}`));
+                }
+            });
+        });
+        req.on("timeout", () => req.destroy(new Error(`Timeout requesting ${safeUrl}`)));
+        req.on("error", reject);
+    });
+}
 
 async function resolveSuperCordHomeUrl(force = false) {
     const now = Date.now();
@@ -95,11 +515,40 @@ async function selfUpdateSuperCord({ dataDir, currentVersion, log = () => {} }) 
             throw new Error("SuperCord-Addon.zip is missing required core files.");
         }
 
-        fs.copyFileSync(path.join(rootDir, "supercord-loader.js"), path.join(dataDir, "supercord-loader.js"));
-        if (fs.existsSync(path.join(rootDir, "package.json"))) {
-            fs.copyFileSync(path.join(rootDir, "package.json"), path.join(dataDir, "package.json"));
+        const nextLoader = path.join(dataDir, "supercord-loader.js");
+        const nextPkg = path.join(dataDir, "package.json");
+        const nextMgr = path.join(dataDir, "manager");
+        const stageMgr = `${nextMgr}.staging-${process.pid}`;
+        const bakMgr = `${nextMgr}.bak-${process.pid}`;
+        const loaderTmp = `${nextLoader}.staging-${process.pid}`;
+        const pkgTmp = `${nextPkg}.staging-${process.pid}`;
+
+        try {
+            if (fs.existsSync(stageMgr)) fs.rmSync(stageMgr, { recursive: true, force: true });
+            copyDirRecursiveSync(path.join(rootDir, "manager"), stageMgr);
+            fs.copyFileSync(path.join(rootDir, "supercord-loader.js"), loaderTmp);
+            if (fs.existsSync(path.join(rootDir, "package.json"))) {
+                fs.copyFileSync(path.join(rootDir, "package.json"), pkgTmp);
+            }
+
+            if (fs.existsSync(bakMgr)) fs.rmSync(bakMgr, { recursive: true, force: true });
+            if (fs.existsSync(nextMgr)) fs.renameSync(nextMgr, bakMgr);
+            try {
+                fs.renameSync(stageMgr, nextMgr);
+                fs.renameSync(loaderTmp, nextLoader);
+                if (fs.existsSync(pkgTmp)) fs.renameSync(pkgTmp, nextPkg);
+                if (fs.existsSync(bakMgr)) fs.rmSync(bakMgr, { recursive: true, force: true });
+            } catch (swapErr) {
+                if (fs.existsSync(bakMgr) && !fs.existsSync(nextMgr)) {
+                    try { fs.renameSync(bakMgr, nextMgr); } catch {}
+                }
+                throw swapErr;
+            }
+        } finally {
+            for (const p of [stageMgr, loaderTmp, pkgTmp]) {
+                try { if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true }); } catch {}
+            }
         }
-        copyDirRecursiveSync(path.join(rootDir, "manager"), path.join(dataDir, "manager"));
         log(`Self-updated SuperCord core to v${info.latestVersion}`);
         return { ok: true, updated: true, version: info.latestVersion };
     } finally {
@@ -126,7 +575,7 @@ function resolvePagesUrl(repo, owner = GITHUB_OWNER) {
  */
 async function resolvePreviewMedia(fullName, defaultBranch = "main") {
     if (!fullName) return { url: null, type: null };
-    const branch = defaultBranch || "main";
+    const branch = encodeURIComponent(defaultBranch || "main");
     const url = `https://raw.githubusercontent.com/${fullName}/${branch}/demo.webm`;
     const res = await httpsHeadStatus(url, 4000);
     if (res.status === 200) {
@@ -135,21 +584,29 @@ async function resolvePreviewMedia(fullName, defaultBranch = "main") {
     return { url: null, type: null };
 }
 
+const winUninstallVersionCache = new Map();
 function readWindowsUninstallVersion(displayNameMatch) {
     if (process.platform !== "win32") return null;
+    if (winUninstallVersionCache.has(displayNameMatch)) {
+        return winUninstallVersionCache.get(displayNameMatch);
+    }
+    const escaped = String(displayNameMatch || "").replace(/'/g, "''");
     try {
         const out = execFileSync(
             "powershell.exe",
             [
                 "-NoProfile",
                 "-Command",
-                `(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*${displayNameMatch}*' } | Select-Object -First 1 -ExpandProperty DisplayVersion)`
+                `(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*${escaped}*' } | Select-Object -First 1 -ExpandProperty DisplayVersion)`
             ],
             { encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "ignore"] }
         ).trim();
         const cleaned = normalizeVersion(out);
-        return /^\d+\.\d+/.test(cleaned) ? cleaned : null;
+        const res = /^\d+\.\d+/.test(cleaned) ? cleaned : null;
+        winUninstallVersionCache.set(displayNameMatch, res);
+        return res;
     } catch {
+        winUninstallVersionCache.set(displayNameMatch, null);
         return null;
     }
 }
@@ -226,13 +683,14 @@ function readJsonSafe(filePath, fallback = null) {
 }
 
 function writeJsonAtomic(filePath, data) {
+    const tmp = `${filePath}.${process.pid}.tmp`;
     try {
         fs.mkdirSync(path.dirname(filePath), { recursive: true });
-        const tmp = `${filePath}.${process.pid}.tmp`;
         fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
         fs.renameSync(tmp, filePath);
         return true;
     } catch {
+        try { fs.unlinkSync(tmp); } catch {}
         return false;
     }
 }
@@ -258,7 +716,19 @@ function parseTagFromLocation(locationHeader) {
     if (!locationHeader || typeof locationHeader !== "string") return null;
     const m = locationHeader.match(/\/releases\/tag\/([^/?#]+)/i);
     if (!m) return null;
-    return decodeURIComponent(m[1]);
+    try {
+        const decoded = decodeURIComponent(m[1]);
+        return sanitizePluginId(decoded);
+    } catch {
+        return null;
+    }
+}
+
+function sanitizeZipFileName(name) {
+    if (typeof name !== "string") return null;
+    const base = path.basename(name.trim());
+    if (!base || base.includes("..") || !/^[A-Za-z0-9._-]+\.zip$/i.test(base)) return null;
+    return base;
 }
 
 function sanitizePluginId(id) {
@@ -276,10 +746,13 @@ function assertHttpsUrl(rawUrl) {
     return parsed.toString();
 }
 
-function httpsGetJson(url, headers = {}, timeoutMs = 10_000) {
+function httpsGetJson(url, headers = {}, timeoutMs = 10_000, maxRedirects = 6, deadlineMs = null) {
+    const deadline = deadlineMs || (Date.now() + timeoutMs);
     return new Promise((resolve, reject) => {
         let safeUrl;
         try { safeUrl = assertHttpsUrl(url); } catch (err) { return reject(err); }
+        const remaining = Math.max(500, deadline - Date.now());
+        if (Date.now() >= deadline) return reject(new Error(`Timeout requesting ${safeUrl}`));
 
         const req = https.get(safeUrl, {
             headers: {
@@ -287,14 +760,31 @@ function httpsGetJson(url, headers = {}, timeoutMs = 10_000) {
                 "Accept": "application/vnd.github+json",
                 ...headers
             },
-            timeout: timeoutMs
+            timeout: remaining
         }, res => {
             if (res.statusCode === 304) {
                 res.resume();
                 return resolve({ status: 304, data: null, etag: res.headers.etag || null });
             }
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume();
+                if (maxRedirects <= 0) return reject(new Error(`Too many redirects requesting ${safeUrl}`));
+                let nextUrl;
+                try { nextUrl = new URL(res.headers.location, safeUrl).toString(); } catch (err) { return reject(err); }
+                return httpsGetJson(nextUrl, headers, timeoutMs, maxRedirects - 1, deadline).then(resolve, reject);
+            }
             const chunks = [];
-            res.on("data", c => chunks.push(c));
+            let total = 0;
+            res.on("data", c => {
+                total += c.length;
+                if (total > MAX_JSON_BYTES) {
+                    req.destroy(new Error(`JSON response exceeded size limit from ${safeUrl}`));
+                    return;
+                }
+                chunks.push(c);
+            });
+            res.on("error", reject);
+            res.on("aborted", () => reject(new Error(`Connection aborted for ${safeUrl}`)));
             res.on("end", () => {
                 const body = Buffer.concat(chunks).toString("utf8");
                 if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -340,9 +830,28 @@ function httpsHeadStatus(url, timeoutMs = 8_000) {
 }
 
 function downloadFileHttps(url, destPath, { maxRedirects = 8, timeoutMs = 120_000, onProgress } = {}) {
+    const deadline = Date.now() + timeoutMs;
     return new Promise((resolve, reject) => {
-        const cleanup = () => {
-            try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch {}
+        let settled = false;
+        let activeOut = null;
+        const cleanup = (done) => {
+            const unlinkNow = () => {
+                try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch {}
+                if (done) done();
+            };
+            if (activeOut && !activeOut.closed) {
+                const stream = activeOut;
+                activeOut = null;
+                stream.once("close", unlinkNow);
+                stream.destroy();
+            } else {
+                unlinkNow();
+            }
+        };
+        const fail = (err) => {
+            if (settled) return;
+            settled = true;
+            cleanup(() => reject(err));
         };
 
         const doRequest = (currentUrl, redirectsLeft) => {
@@ -350,46 +859,47 @@ function downloadFileHttps(url, destPath, { maxRedirects = 8, timeoutMs = 120_00
             try {
                 safeUrl = assertHttpsUrl(currentUrl);
             } catch (err) {
-                cleanup();
-                return reject(err);
+                return fail(err);
+            }
+            const remaining = Math.max(500, deadline - Date.now());
+            if (Date.now() >= deadline) {
+                return fail(new Error(`Download timed out after ${timeoutMs}ms.`));
             }
 
             const req = https.get(safeUrl, {
                 headers: { "User-Agent": USER_AGENT, "Accept": "application/octet-stream,application/zip,*/*" },
-                timeout: timeoutMs
+                timeout: remaining
             }, res => {
                 if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
                     res.resume();
                     if (redirectsLeft <= 0) {
-                        cleanup();
-                        return reject(new Error("Too many HTTPS redirects while downloading plugin."));
+                        return fail(new Error("Too many HTTPS redirects while downloading plugin."));
                     }
-                    const nextUrl = new URL(res.headers.location, safeUrl).toString();
+                    let nextUrl;
+                    try { nextUrl = new URL(res.headers.location, safeUrl).toString(); } catch (err) { return fail(err); }
                     return doRequest(nextUrl, redirectsLeft - 1);
                 }
 
                 if (res.statusCode !== 200) {
                     res.resume();
-                    cleanup();
-                    return reject(new Error(`Download failed: HTTP ${res.statusCode} from ${safeUrl}`));
+                    return fail(new Error(`Download failed: HTTP ${res.statusCode} from ${safeUrl}`));
                 }
 
                 const contentType = String(res.headers["content-type"] || "").toLowerCase();
                 if (contentType.includes("text/html")) {
                     res.resume();
-                    cleanup();
-                    return reject(new Error("Download returned HTML instead of a ZIP archive."));
+                    return fail(new Error("Download returned HTML instead of a ZIP archive."));
                 }
 
                 const totalExpected = parseInt(res.headers["content-length"] || "0", 10) || 0;
                 if (totalExpected > MAX_DOWNLOAD_BYTES) {
                     res.resume();
-                    cleanup();
-                    return reject(new Error(`Download exceeds size limit (${totalExpected} bytes).`));
+                    return fail(new Error(`Download exceeds size limit (${totalExpected} bytes).`));
                 }
 
                 fs.mkdirSync(path.dirname(destPath), { recursive: true });
                 const out = fs.createWriteStream(destPath);
+                activeOut = out;
                 let received = 0;
 
                 res.on("data", chunk => {
@@ -402,36 +912,33 @@ function downloadFileHttps(url, destPath, { maxRedirects = 8, timeoutMs = 120_00
                         onProgress(received, totalExpected);
                     }
                 });
+                res.on("error", err => fail(err));
+                res.on("aborted", () => fail(new Error(`Download aborted from ${safeUrl}`)));
 
                 res.pipe(out);
 
                 out.on("finish", () => {
                     out.close(() => {
+                        activeOut = null;
+                        if (settled) return;
                         if (received < MIN_ZIP_BYTES) {
-                            cleanup();
-                            return reject(new Error(`Downloaded file is too small to be a valid ZIP (${received} bytes).`));
+                            return fail(new Error(`Downloaded file is too small to be a valid ZIP (${received} bytes).`));
                         }
                         if (totalExpected > 0 && received !== totalExpected) {
-                            cleanup();
-                            return reject(new Error(`Incomplete download (${received}/${totalExpected} bytes).`));
+                            return fail(new Error(`Incomplete download (${received}/${totalExpected} bytes).`));
                         }
+                        settled = true;
                         resolve({ path: destPath, bytes: received });
                     });
                 });
 
-                out.on("error", err => {
-                    cleanup();
-                    reject(err);
-                });
+                out.on("error", err => fail(err));
             });
 
             req.on("timeout", () => {
                 req.destroy(new Error(`Download timed out after ${timeoutMs}ms.`));
             });
-            req.on("error", err => {
-                cleanup();
-                reject(err);
-            });
+            req.on("error", err => fail(err));
         };
 
         doRequest(url, maxRedirects);
@@ -628,14 +1135,17 @@ function stopSidecarProcesses(pluginDir) {
     const binDir = path.join(pluginDir, "bin");
     if (!fs.existsSync(binDir)) return;
     try {
-        for (const file of fs.readdirSync(binDir)) {
+        for (const entry of fs.readdirSync(binDir, { withFileTypes: true })) {
+            if (!entry.isFile()) continue;
+            const file = entry.name;
             if (process.platform === "win32" && /\.exe$/i.test(file)) {
                 try {
                     execFileSync("taskkill", ["/F", "/IM", file], { stdio: "ignore", timeout: 5000 });
                 } catch {}
             } else if (process.platform !== "win32") {
                 try {
-                    execFileSync("pkill", ["-f", file], { stdio: "ignore", timeout: 5000 });
+                    const resolvedBin = path.resolve(binDir, file);
+                    execFileSync("pkill", ["-f", resolvedBin], { stdio: "ignore", timeout: 5000 });
                 } catch {}
             }
         }
@@ -657,7 +1167,7 @@ async function discoverPlugins({
 
     const searchUrl = `https://api.github.com/search/repositories?q=user:${encodeURIComponent(owner)}+topic:${encodeURIComponent(topic)}&per_page=50`;
     try {
-        const res = await httpsGetJson(searchUrl, cached?.etag ? { "If-None-Match": cached.etag } : {});
+        const res = await httpsGetJson(searchUrl, (!force && cached?.etag) ? { "If-None-Match": cached.etag } : {});
         let repos = [];
         if (res.status === 304 && cached?.items) {
             repos = cached.items;
@@ -717,17 +1227,31 @@ async function discoverPlugins({
     }
 }
 
-async function installOrUpdatePlugin({
-    pluginId,
+const activePluginInstalls = new Map();
+
+async function installOrUpdatePlugin(args) {
+    const safeId = sanitizePluginId(args?.pluginId);
+    if (!safeId) throw new Error("Invalid plugin ID.");
+    if (activePluginInstalls.has(safeId)) {
+        return activePluginInstalls.get(safeId);
+    }
+    const promise = _installOrUpdatePluginImpl({ ...args, safeId });
+    activePluginInstalls.set(safeId, promise);
+    try {
+        return await promise;
+    } finally {
+        activePluginInstalls.delete(safeId);
+    }
+}
+
+async function _installOrUpdatePluginImpl({
+    safeId,
     dataDir,
     pluginsDir,
     statePath,
     catalogCachePath,
     log = () => {}
 }) {
-    const safeId = sanitizePluginId(pluginId);
-    if (!safeId) throw new Error("Invalid plugin ID.");
-
     // Find plugin metadata in catalog cache (refresh once if missing)
     let catalog = readJsonSafe(catalogCachePath, null);
     let item = (catalog?.items || []).find(p => p.id === safeId);
@@ -747,40 +1271,51 @@ async function installOrUpdatePlugin({
             assetCandidates: latest.tag ? buildPlatformAssetCandidates(item.name || safeId, latest.tag, item.fullName) : []
         };
     }
-    if (!item.latestVersion) {
-        throw new Error(`Plugin "${safeId}" has no published GitHub release.`);
+    const safeVersion = sanitizePluginId(item.latestVersion);
+    if (!safeVersion) {
+        throw new Error(`Plugin "${safeId}" has no valid published GitHub release version.`);
     }
 
     const asset = await resolveDownloadAsset(item);
-    const tmpRoot = path.join(dataDir || path.dirname(pluginsDir), ".tmp", `${safeId}-${Date.now()}-${process.pid}`);
-    const zipPath = path.join(tmpRoot, asset.name);
+    const safeAssetName = sanitizeZipFileName(asset?.name);
+    if (!safeAssetName) {
+        throw new Error(`Unsafe release asset filename for "${safeId}".`);
+    }
+    const tmpRoot = path.resolve(dataDir || path.dirname(pluginsDir), ".tmp", `${safeId}-${Date.now()}-${process.pid}`);
+    const zipPath = path.resolve(tmpRoot, safeAssetName);
+    if (!zipPath.startsWith(tmpRoot + path.sep)) {
+        throw new Error("Unsafe download destination path.");
+    }
     const extractDir = path.join(tmpRoot, "extracted");
+    let stageDir = null;
 
-    log(`Downloading ${safeId}@${item.latestVersion} from ${asset.url}`);
+    log(`Downloading ${safeId}@${safeVersion} from ${asset.url}`);
     try {
         await downloadFileHttps(asset.url, zipPath);
         const zipInfo = extractZipSafe(zipPath, extractDir);
-        log(`Verified & extracted ${asset.name} (${zipInfo.extractedFiles} files, ${(zipInfo.totalBytes / 1024).toFixed(1)} KB)`);
+        log(`Verified & extracted ${safeAssetName} (${zipInfo.extractedFiles} files, ${(zipInfo.totalBytes / 1024).toFixed(1)} KB)`);
 
         const srcRoot = findPluginRootDir(extractDir);
-        const destVersionDir = path.resolve(pluginsDir, safeId, item.latestVersion);
-        const resolvedPluginsDir = path.resolve(pluginsDir);
-        if (!destVersionDir.startsWith(resolvedPluginsDir + path.sep)) {
+        const pluginRoot = path.resolve(pluginsDir, safeId);
+        const destVersionDir = path.resolve(pluginRoot, safeVersion);
+        if (!destVersionDir.startsWith(pluginRoot + path.sep)) {
             throw new Error("Unsafe target installation directory.");
         }
 
         const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0 });
         if (!state.plugins || typeof state.plugins !== "object") state.plugins = {};
-        const prevEntry = state.plugins[safeId] || null;
-        const previousVersion = prevEntry?.activeVersion && prevEntry.activeVersion !== item.latestVersion
+        const normTarget = normalizePluginKey(safeId);
+        const existingKey = Object.keys(state.plugins).find(k => normalizePluginKey(k) === normTarget) || safeId;
+        const prevEntry = state.plugins[existingKey] || null;
+        const previousVersion = prevEntry?.activeVersion && prevEntry.activeVersion !== safeVersion
             ? prevEntry.activeVersion
             : (prevEntry?.previousVersion || null);
 
         // Atomic swap into plugins/<id>/<version>
-        const stageDir = `${destVersionDir}.staging-${process.pid}`;
+        stageDir = `${destVersionDir}.staging-${process.pid}`;
         if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
         copyDirRecursive(srcRoot, stageDir);
-        synthesizeManifestIfNeeded(stageDir, item, item.latestVersion);
+        synthesizeManifestIfNeeded(stageDir, item, safeVersion);
 
         fs.mkdirSync(path.dirname(destVersionDir), { recursive: true });
         if (fs.existsSync(destVersionDir)) {
@@ -789,6 +1324,7 @@ async function installOrUpdatePlugin({
             fs.renameSync(destVersionDir, oldBackup);
             try {
                 fs.renameSync(stageDir, destVersionDir);
+                stageDir = null;
                 try { fs.rmSync(oldBackup, { recursive: true, force: true }); } catch {}
             } catch (err) {
                 if (fs.existsSync(oldBackup)) fs.renameSync(oldBackup, destVersionDir);
@@ -796,30 +1332,35 @@ async function installOrUpdatePlugin({
             }
         } else {
             fs.renameSync(stageDir, destVersionDir);
+            stageDir = null;
         }
 
+        if (existingKey !== safeId) delete state.plugins[existingKey];
         state.plugins[safeId] = {
             id: safeId,
             repo: item.fullName,
-            activeVersion: item.latestVersion,
+            activeVersion: safeVersion,
             previousVersion,
             enabled: prevEntry ? prevEntry.enabled !== false : true,
             installedAt: new Date().toISOString(),
             lastError: null
         };
         writeJsonAtomic(statePath, state);
-        log(`Installed ${safeId}@${item.latestVersion} (previous=${previousVersion || "none"})`);
+        log(`Installed ${safeId}@${safeVersion} (previous=${previousVersion || "none"})`);
 
         return {
             ok: true,
             id: safeId,
-            version: item.latestVersion,
+            version: safeVersion,
             previousVersion,
-            assetName: asset.name,
+            assetName: safeAssetName,
             extractedFiles: zipInfo.extractedFiles,
             pendingRestart: true
         };
     } finally {
+        if (stageDir) {
+            try { if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true }); } catch {}
+        }
         try {
             if (fs.existsSync(tmpRoot)) fs.rmSync(tmpRoot, { recursive: true, force: true });
         } catch {}
@@ -845,7 +1386,7 @@ function uninstallPlugin({ pluginId, dataDir, pluginsDir, statePath, log = () =>
     }
 
     if (fs.existsSync(pluginRoot)) {
-        fs.rmSync(pluginRoot, { recursive: true, force: true });
+        fs.rmSync(pluginRoot, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
     }
 
     // Also remove matching state entry ignoring hyphen/case differences
@@ -1040,17 +1581,19 @@ function registerSuperCordIpc({
     ipcMain,
     app,
     dataDir,
+    configBaseDir,
     pluginsDir,
     statePath,
     catalogCachePath,
-    version = "0.1.1",
+    version = "0.2.0",
     safeModeActive = false,
     loadedPluginIds = [],
     log = () => {}
 }) {
+    let activeVersion = version;
     let pendingRestart = false;
     let lastSelfUpdate = {
-        currentVersion: version,
+        currentVersion: activeVersion,
         latestVersion: null,
         hasUpdate: false,
         repoUrl: SUPERCORD_REPO_URL,
@@ -1064,10 +1607,14 @@ function registerSuperCordIpc({
         const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, autoUpdate: false });
         const catalog = catalogOverride || readJsonSafe(catalogCachePath, { items: [], updatedAt: 0 });
         const externals = detectExternalPlugins(dataDir);
-        const snap = mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPluginIds, pendingRestart, externals);
+        const snap = mergeStateWithCatalog(state, catalog, safeModeActive, activeVersion, loadedPluginIds, pendingRestart, externals);
         return {
             ...snap,
             homeUrl: lastHomeUrl || SUPERCORD_REPO_URL,
+            platform: process.platform,
+            window: normalizeWindowConfig(state.window),
+            vencordTransparent: readVencordTransparencyFlag(configBaseDir),
+            motionWm: readMotionWmStatus(configBaseDir),
             selfUpdate: {
                 ...lastSelfUpdate,
                 pagesUrl: lastHomeUrl || SUPERCORD_REPO_URL
@@ -1108,10 +1655,11 @@ function registerSuperCordIpc({
 
             if (lastSelfUpdate?.hasUpdate) {
                 try {
-                    const selfRes = await selfUpdateSuperCord({ dataDir, currentVersion: version, log });
+                    const selfRes = await selfUpdateSuperCord({ dataDir, currentVersion: activeVersion, log });
                     if (selfRes?.updated) {
                         updatedSelf = true;
                         pendingRestart = true;
+                        activeVersion = selfRes.version;
                         lastSelfUpdate = {
                             ...lastSelfUpdate,
                             currentVersion: selfRes.version,
@@ -1156,7 +1704,7 @@ function registerSuperCordIpc({
         const [catalog, homeUrl, selfUpd] = await Promise.all([
             discoverPlugins({ catalogCachePath, force, log }),
             resolveSuperCordHomeUrl(force).catch(() => SUPERCORD_REPO_URL),
-            checkSuperCordSelfUpdate(version)
+            checkSuperCordSelfUpdate(activeVersion)
         ]);
         lastHomeUrl = homeUrl || SUPERCORD_REPO_URL;
         lastSelfUpdate = { ...selfUpd, pagesUrl: lastHomeUrl };
@@ -1187,6 +1735,150 @@ function registerSuperCordIpc({
         writeJsonAtomic(statePath, state);
         log(`autoUpdate set to ${state.autoUpdate}`);
         return { ok: true, autoUpdate: state.autoUpdate, state: getSnapshot() };
+    });
+
+    safeHandle("SuperCord_GetWindowConfig", async () => {
+        const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, window: {} });
+        return {
+            ok: true,
+            platform: process.platform,
+            window: normalizeWindowConfig(state.window),
+            vencordTransparent: readVencordTransparencyFlag(configBaseDir),
+            motionWm: readMotionWmStatus(configBaseDir)
+        };
+    });
+
+    safeHandle("SuperCord_FixMotionWm", async () => {
+        try {
+            const res = await applyMotionWmNativeRenderer(configBaseDir, log);
+            return { ...res, state: getSnapshot() };
+        } catch (err) {
+            log(`ERROR SuperCord_FixMotionWm: ${err?.message || err}`);
+            return {
+                ok: false,
+                error: err?.message || String(err),
+                changed: false,
+                reloaded: false,
+                status: readMotionWmStatus(configBaseDir),
+                state: getSnapshot()
+            };
+        }
+    });
+
+    let clearVisionFetchPromise = null;
+    async function loadOrFetchClearVisionCss() {
+        if (!dataDir) {
+            return { ok: false, error: "SuperCord dataDir unavailable", css: "" };
+        }
+        const cacheDir = path.join(dataDir, "cache");
+        const cachePath = path.join(cacheDir, "clearvision-v7.css");
+        const readValidCache = () => {
+            if (!fs.existsSync(cachePath)) return null;
+            const st = fs.statSync(cachePath);
+            if (st.size <= 10_000 || st.size > 2 * 1024 * 1024) return null;
+            const text = fs.readFileSync(cachePath, "utf8").replace(/^\uFEFF/, "");
+            if (/^\s*<!doctype\s+html/i.test(text) || /^\s*<html/i.test(text)) return null;
+            return text;
+        };
+        try {
+            const cached = readValidCache();
+            if (cached) {
+                return { ok: true, cached: true, css: cached };
+            }
+            if (!clearVisionFetchPromise) {
+                clearVisionFetchPromise = (async () => {
+                    try {
+                        const css = await httpsGetText(CLEARVISION_CSS_URL, 12_000);
+                        if (!css || css.length <= 10_000 || css.length > 2 * 1024 * 1024) {
+                            throw new Error("Invalid ClearVision-v7 CSS size");
+                        }
+                        if (/^\s*<!doctype\s+html/i.test(css) || /^\s*<html/i.test(css)) {
+                            throw new Error("ClearVision-v7 URL returned HTML instead of CSS");
+                        }
+                        fs.mkdirSync(cacheDir, { recursive: true });
+                        const tmpPath = `${cachePath}.${process.pid}.tmp`;
+                        try {
+                            fs.writeFileSync(tmpPath, css, "utf8");
+                            fs.renameSync(tmpPath, cachePath);
+                        } catch (writeErr) {
+                            try { fs.unlinkSync(tmpPath); } catch {}
+                            throw writeErr;
+                        }
+                        log(`Cached ClearVision-v7 CSS permanently (${css.length} bytes)`);
+                        return { ok: true, cached: false, css };
+                    } finally {
+                        clearVisionFetchPromise = null;
+                    }
+                })();
+            }
+            return await clearVisionFetchPromise;
+        } catch (err) {
+            try {
+                const stale = readValidCache();
+                if (stale) {
+                    return { ok: true, cached: true, stale: true, css: stale };
+                }
+            } catch {}
+            log(`WARN ClearVision CSS fetch failed: ${err?.message || err}`);
+            return { ok: false, error: err?.message || String(err), css: "" };
+        }
+    }
+
+    safeHandle("SuperCord_GetClearVisionCss", async () => {
+        return loadOrFetchClearVisionCss();
+    });
+
+    safeHandle("SuperCord_SetWindowConfig", async (_event, patch) => {
+        const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, window: {} });
+        const prev = normalizeWindowConfig(state.window);
+        const next = normalizeWindowConfig({
+            realTransparency: patch?.realTransparency !== undefined ? patch.realTransparency : prev.realTransparency,
+            bgOpacity: patch?.bgOpacity !== undefined ? patch.bgOpacity : prev.bgOpacity,
+            perPanelOpacity: patch?.perPanelOpacity !== undefined ? patch.perPanelOpacity : prev.perPanelOpacity,
+            blurEnabled: patch?.blurEnabled !== undefined ? patch.blurEnabled : prev.blurEnabled,
+            blurPx: patch?.blurPx !== undefined ? patch.blurPx : prev.blurPx,
+            clearVisionStyle: patch?.clearVisionStyle !== undefined ? patch.clearVisionStyle : prev.clearVisionStyle,
+            preventStartMinimized: patch?.preventStartMinimized !== undefined
+                ? patch.preventStartMinimized
+                : prev.preventStartMinimized
+        });
+        state.window = next;
+        writeJsonAtomic(statePath, state);
+
+        if (next.realTransparency && !prev.realTransparency) {
+            // Warm permanent ClearVision cache once on first enable (no-op if already cached).
+            void loadOrFetchClearVisionCss().catch(() => {});
+        }
+
+        let disabledVencord = false;
+        if (patch?.fixVencordTransparency || next.realTransparency) {
+            disabledVencord = disableVencordNativeTransparency(configBaseDir, log);
+        }
+        if (next.preventStartMinimized && !prev.preventStartMinimized) {
+            sanitizeDiscordSettingsFiles(configBaseDir, log);
+        }
+
+        // Never hot-swap Windows 11 DWM backgroundMaterial on a live Chromium window
+        // (avoids black swapchain blocks until refocus). Apply cleanly on restart instead.
+        const materialChanged = prev.realTransparency !== next.realTransparency;
+        let appliedLive = true;
+        if (materialChanged) {
+            pendingRestart = true;
+            appliedLive = false;
+        }
+        if (disabledVencord) {
+            pendingRestart = true;
+        }
+        log(`window config updated: realTransparency=${next.realTransparency}, bgOpacity=${next.bgOpacity}, preventStartMinimized=${next.preventStartMinimized}, materialChanged=${materialChanged}, pendingRestart=${pendingRestart}, disabledVencord=${disabledVencord}`);
+        return {
+            ok: true,
+            appliedLive,
+            disabledVencord,
+            window: next,
+            vencordTransparent: readVencordTransparencyFlag(configBaseDir),
+            pendingRestart,
+            state: getSnapshot()
+        };
     });
 
     const handleInstallOrUpdate = async (_event, pluginId) => {
@@ -1287,5 +1979,13 @@ module.exports = {
     installOrUpdatePlugin,
     uninstallPlugin,
     mergeStateWithCatalog,
-    registerSuperCordIpc
+    registerSuperCordIpc,
+    normalizeWindowConfig,
+    disableVencordNativeTransparency,
+    sanitizeDiscordSettingsFiles,
+    getMotionWmConfigPath,
+    parseMotionWmRenderer,
+    patchMotionWmConfigToml,
+    readMotionWmStatus,
+    applyMotionWmNativeRenderer
 };

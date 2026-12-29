@@ -27,6 +27,9 @@ mkdir -p \
 cp -f "$ROOT_DIR/package.json" "$WORK_DIR/core-root/Library/Application Support/SuperCord/"
 cp -f "$ROOT_DIR/supercord-loader.js" "$WORK_DIR/core-root/Library/Application Support/SuperCord/"
 cp -Rf "$ROOT_DIR/manager/"* "$WORK_DIR/core-root/Library/Application Support/SuperCord/manager/"
+rm -f \
+    "$WORK_DIR/core-root/Library/Application Support/SuperCord/manager/win-backdrop.cs" \
+    "$WORK_DIR/core-root/Library/Application Support/SuperCord/manager/win-backdrop.exe"
 
 cp -f "$SCRIPT_DIR/postinstall" "$WORK_DIR/core-scripts/postinstall"
 chmod 755 "$WORK_DIR/core-scripts/postinstall"
