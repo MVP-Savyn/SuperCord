@@ -9,6 +9,19 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, "..");
 
+// Isolate tests from real user SuperCord/Discord/Vencord state on Windows/macOS/Linux
+const smokeHome = fs.mkdtempSync(path.join(os.tmpdir(), "supercord-smoke-home-"));
+process.env.SUPERCORD_TEST_NO_BOOT = "1";
+process.env.HOME = smokeHome;
+process.env.USERPROFILE = smokeHome;
+process.env.LOCALAPPDATA = path.join(smokeHome, "AppData", "Local");
+process.env.APPDATA = path.join(smokeHome, "AppData", "Roaming");
+process.env.XDG_DATA_HOME = path.join(smokeHome, ".local", "share");
+process.env.XDG_CONFIG_HOME = path.join(smokeHome, ".config");
+process.on("exit", () => {
+    try { fs.rmSync(smokeHome, { recursive: true, force: true }); } catch {}
+});
+
 const manager = require(path.join(root, "manager", "main.cjs"));
 const zip = require(path.join(root, "manager", "zip.cjs"));
 

@@ -1269,8 +1269,8 @@ function installBrowserWindowHook(initialWinConfig, startupHints = {}) {
         class SuperCordBrowserWindow extends OriginalBrowserWindow {
             constructor(opts) {
                 const isMain = isMainDiscordWindowOpts(opts);
-                const liveState = loadState();
-                const winCfg = normalizeWindowConfig(liveState.window || initialWinConfig);
+                const rawState = readJsonSafe(STATE_PATH, null);
+                const winCfg = normalizeWindowConfig(rawState?.window || initialWinConfig);
                 if (isMain) {
                     applyWindowTransparencyOptions(opts, winCfg, process.platform);
                     logRuntime(`Main BrowserWindow options applied (realTransparency=${winCfg.realTransparency}, bgOpacity=${winCfg.bgOpacity}, blur=${winCfg.blurEnabled}:${winCfg.blurPx}px, clearVision=${winCfg.clearVisionStyle}, transparent=${opts.transparent}, material=${opts.backgroundMaterial || "none"})`);
