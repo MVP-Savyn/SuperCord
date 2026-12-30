@@ -2,7 +2,7 @@
  * SuperCord Manager — Main Process IPC, GitHub Discovery & Atomic Updater (GPL-3.0)
  * Discovers plugins via GitHub topic `supercord-plugin` (zero JSON editing),
  * checks versions via unlimited `releases/latest` redirects, downloads over HTTPS,
- * and validates anti-Zip-Slip + ZIP integrity (no SHA256SUMS.txt / SHA-256 required).
+ * and validates anti-Zip-Slip + ZIP integrity (no external checksum files required).
  */
 "use strict";
 
@@ -18,8 +18,9 @@ const GITHUB_TOPIC = "supercord-plugin";
 const SUPERCORD_REPO = "MVP-Savyn/SuperCord";
 const SUPERCORD_REPO_URL = `https://github.com/${SUPERCORD_REPO}`;
 const SUPERCORD_PAGES_URL = "https://mvp-savyn.github.io/SuperCord/";
+const CATALOG_SCHEMA_VERSION = 2;
 const DISCOVERY_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const USER_AGENT = "SuperCord-Manager/0.2.0";
+const USER_AGENT = "SuperCord-Manager/0.2.1";
 const MIN_ZIP_BYTES = 1024;
 const MAX_DOWNLOAD_BYTES = 250 * 1024 * 1024; // 250 MB safety ceiling
 const MAX_JSON_BYTES = 4 * 1024 * 1024; // 4 MB safety ceiling
@@ -954,27 +955,119 @@ async function getLatestTagFromRedirect(fullName) {
     return { tag: null, version: null };
 }
 
-function getPlatformSuffixes() {
-    if (process.platform === "win32") return ["win-x64", "win32-x64", "windows-x64"];
-    if (process.platform === "darwin") return ["macos-universal", "darwin-universal", "macos-arm64", "macos-x64"];
-    return ["linux-x64", "linux-amd64"];
+function resolveSafeSubpath(baseDir, relPath) {
+    if (typeof relPath !== "string") return null;
+    const trimmed = relPath.trim();
+    if (!trimmed || trimmed.includes("\0")) return null;
+    if (path.isAbsolute(trimmed) || /^[a-zA-Z]:/.test(trimmed)) return null;
+    const resolvedBase = path.resolve(baseDir);
+    const resolved = path.resolve(resolvedBase, trimmed);
+    if (resolved !== resolvedBase && !resolved.startsWith(resolvedBase + path.sep)) {
+        return null;
+    }
+    return resolved;
 }
 
-function buildPlatformAssetCandidates(repoName, tag, fullName) {
+function escapeRegExp(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeOsToken(raw) {
+    const t = String(raw || "").trim().toLowerCase();
+    if (t === "win32" || t === "win" || t === "windows") return "win";
+    if (t === "darwin" || t === "macos" || t === "osx" || t === "mac") return "macos";
+    if (t === "linux") return "linux";
+    if (t === "universal" || t === "all" || t === "any") return "universal";
+    return t;
+}
+
+function normalizeArchToken(raw) {
+    const t = String(raw || "").trim().toLowerCase();
+    if (t === "x64" || t === "amd64" || t === "x86_64") return "x64";
+    if (t === "arm64" || t === "aarch64") return "arm64";
+    if (t === "ia32" || t === "x86") return "x86";
+    if (t === "universal" || t === "all" || t === "any") return "universal";
+    return t;
+}
+
+function getPlatformSuffixes(platform = process.platform, arch = process.arch) {
+    const normOs = normalizeOsToken(platform);
+    const normArch = normalizeArchToken(arch);
+    if (normOs === "win") {
+        if (normArch === "arm64") return ["win-arm64"];
+        return ["win-x64"];
+    }
+    if (normOs === "macos") {
+        if (normArch === "arm64") return ["macos-universal", "macos-arm64", "macos-x64"];
+        return ["macos-universal", "macos-x64"];
+    }
+    if (normOs === "linux") {
+        if (normArch === "arm64") return ["linux-arm64"];
+        return ["linux-x64"];
+    }
+    return [`${normOs}-${normArch}`];
+}
+
+function getApiPlatformAliases(platform = process.platform, arch = process.arch) {
+    const normOs = normalizeOsToken(platform);
+    const normArch = normalizeArchToken(arch);
+    const out = [];
+    const push = (s) => { if (!out.includes(s)) out.push(s); };
+    for (const s of getPlatformSuffixes(platform, arch)) push(s);
+    if (normOs === "win") {
+        if (normArch === "arm64") {
+            push("win32-arm64");
+            push("windows-arm64");
+        } else {
+            push("win32-x64");
+            push("windows-x64");
+            push("win-amd64");
+        }
+    } else if (normOs === "macos") {
+        push("darwin-universal");
+        if (normArch === "arm64") {
+            push("darwin-arm64");
+            push("darwin-x64");
+        } else {
+            push("darwin-x64");
+        }
+    } else if (normOs === "linux") {
+        if (normArch === "arm64") {
+            push("linux-aarch64");
+        } else {
+            push("linux-amd64");
+            push("linux-x86_64");
+        }
+    }
+    return out;
+}
+
+const ASSET_BLACKLIST_RE = /(?:^|[-_.])(?:installer|bundle|standalone)(?:[-_.]|\.zip$)/i;
+
+function isBlacklistedAssetName(name) {
+    if (typeof name !== "string" || !/\.zip$/i.test(name.trim())) return true;
+    return ASSET_BLACKLIST_RE.test(name.trim());
+}
+
+function buildPlatformAssetCandidates(repoName, tag, fullName, platform = process.platform, arch = process.arch) {
     const ownerRepo = fullName || `${GITHUB_OWNER}/${repoName}`;
     const compact = repoName.replace(/-/g, "");
     const names = [];
     const pushUnique = n => { if (!names.includes(n)) names.push(n); };
 
-    // 1. Universal Addon bundles first
-    pushUnique(`${repoName}-Addon.zip`);
-    pushUnique(`${compact}-Addon.zip`);
-
-    // 2. Platform-specific zips (handles ScreenShare-Enhanced -> ScreenShareEnhanced-win-x64.zip)
-    for (const suffix of getPlatformSuffixes()) {
+    // 1. Canonical platform/architecture zips first (include native binaries in bin/)
+    for (const suffix of getPlatformSuffixes(platform, arch)) {
         pushUnique(`${repoName}-${suffix}.zip`);
         pushUnique(`${compact}-${suffix}.zip`);
     }
+
+    // 2. Universal pure-JS package fallback
+    pushUnique(`${repoName}-universal.zip`);
+    pushUnique(`${compact}-universal.zip`);
+
+    // 3. Legacy Addon pure-JS package fallback
+    pushUnique(`${repoName}-Addon.zip`);
+    pushUnique(`${compact}-Addon.zip`);
 
     return names.map(name => ({
         name,
@@ -982,38 +1075,49 @@ function buildPlatformAssetCandidates(repoName, tag, fullName) {
     }));
 }
 
-function selectBestAssetFromApi(assets) {
+function selectBestAssetFromApi(assets, platform = process.platform, arch = process.arch) {
     if (!Array.isArray(assets)) return null;
-    const zips = assets.filter(a => a && typeof a.name === "string" && /\.zip$/i.test(a.name) && a.browser_download_url);
+    const zips = assets.filter(a =>
+        a &&
+        typeof a.name === "string" &&
+        a.browser_download_url &&
+        !isBlacklistedAssetName(a.name)
+    );
     if (!zips.length) return null;
 
-    // 1. Prefer *-Addon.zip
-    const addonZip = zips.find(a => /-addon\.zip$/i.test(a.name));
-    if (addonZip) return { name: addonZip.name, url: addonZip.browser_download_url };
-
-    // 2. Platform-specific zip
-    const suffixes = getPlatformSuffixes();
+    // 1. Exact suffix match for current platform/architecture (canonical + aliases)
+    const suffixes = getApiPlatformAliases(platform, arch);
     for (const s of suffixes) {
-        const match = zips.find(a => a.name.toLowerCase().includes(s));
+        const re = new RegExp(`-${escapeRegExp(s)}\\.zip$`, "i");
+        const match = zips.find(a => re.test(a.name.trim()));
         if (match) return { name: match.name, url: match.browser_download_url };
     }
 
-    // 3. Any zip that is not a full client Bundle
-    const nonBundle = zips.find(a => !/-bundle\.zip$/i.test(a.name));
-    if (nonBundle) return { name: nonBundle.name, url: nonBundle.browser_download_url };
+    // 2. Pure-JS universal zip fallback (exclude OS-prefixed *-macos-universal.zip / *-linux-universal.zip)
+    const osPrefixedUniversalRe = /-(?:macos|darwin|osx|mac|win|win32|windows|linux)-universal\.zip$/i;
+    const universalZip = zips.find(a => {
+        const n = a.name.trim();
+        return /-universal\.zip$/i.test(n) && !osPrefixedUniversalRe.test(n);
+    });
+    if (universalZip) return { name: universalZip.name, url: universalZip.browser_download_url };
 
-    return { name: zips[0].name, url: zips[0].browser_download_url };
+    // 3. Addon pure-JS zip fallback
+    const addonZip = zips.find(a => /-addon\.zip$/i.test(a.name.trim()));
+    if (addonZip) return { name: addonZip.name, url: addonZip.browser_download_url };
+
+    // Never fall back to arbitrary zips (prevents installing wrong OS/arch builds)
+    return null;
 }
 
 async function resolveDownloadAsset(pluginItem) {
-    const candidates = (Array.isArray(pluginItem.assetCandidates) && pluginItem.assetCandidates.length > 0)
-        ? pluginItem.assetCandidates
-        : (pluginItem.latestTag
-            ? buildPlatformAssetCandidates(pluginItem.name || pluginItem.id, pluginItem.latestTag, pluginItem.fullName)
-            : []);
+    // Always recompute canonical order from latestTag so stale catalog caches cannot invert priority
+    const candidates = pluginItem.latestTag
+        ? buildPlatformAssetCandidates(pluginItem.name || pluginItem.id, pluginItem.latestTag, pluginItem.fullName)
+        : (Array.isArray(pluginItem.assetCandidates) ? pluginItem.assetCandidates : []);
 
-    // Probe convention URLs without spending REST API quota
+    // Probe canonical convention URLs without spending REST API quota
     for (const c of candidates) {
+        if (!c?.url || isBlacklistedAssetName(c.name || path.basename(c.url))) continue;
         const head = await httpsHeadStatus(c.url);
         if (head.status === 200 || (head.status >= 300 && head.status < 400)) {
             return c;
@@ -1071,6 +1175,89 @@ function pickFirstExisting(dir, candidates) {
     return null;
 }
 
+function isPlatformSpecCompatible(spec, curOs, curArch) {
+    const s = String(spec || "").trim().toLowerCase();
+    if (!s) return false;
+    const normSingle = normalizeOsToken(s);
+    if (normSingle === "universal") return true;
+    const parts = s.split("-");
+    const specOs = normalizeOsToken(parts[0]);
+    const specArch = parts.length > 1 ? normalizeArchToken(parts.slice(1).join("-")) : null;
+    if (specOs === "universal") return true;
+    if (specOs !== curOs) return false;
+    if (!specArch || specArch === "universal") return true;
+    if (specArch === curArch) return true;
+    // Allow x64 binaries on Apple Silicon macOS via Rosetta
+    if (curOs === "macos" && curArch === "arm64" && specArch === "x64") return true;
+    return false;
+}
+
+function validateManifestForInstall(pluginDir, manifest, platform = process.platform, arch = process.arch) {
+    if (manifest === null || manifest === undefined) return { ok: true };
+    if (typeof manifest !== "object" || Array.isArray(manifest)) {
+        return { ok: false, error: "Invalid manifest.json format (expected JSON object)." };
+    }
+
+    const curOs = normalizeOsToken(platform);
+    const curArch = normalizeArchToken(arch);
+
+    if (Array.isArray(manifest.platforms) && manifest.platforms.length > 0) {
+        const ok = manifest.platforms.some(p => isPlatformSpecCompatible(p, curOs, curArch));
+        if (!ok) {
+            return {
+                ok: false,
+                error: `Plugin package targets [${manifest.platforms.join(", ")}] which is incompatible with ${curOs}-${curArch}.`
+            };
+        }
+    }
+    if (typeof manifest.platform === "string" && manifest.platform.trim()) {
+        if (!isPlatformSpecCompatible(manifest.platform, curOs, curArch)) {
+            return {
+                ok: false,
+                error: `Plugin package targets platform "${manifest.platform}" which is incompatible with ${curOs}-${curArch}.`
+            };
+        }
+    }
+    if (typeof manifest.arch === "string" && manifest.arch.trim()) {
+        const specArch = normalizeArchToken(manifest.arch);
+        const archOk = specArch === "universal" ||
+            specArch === curArch ||
+            (curOs === "macos" && curArch === "arm64" && specArch === "x64");
+        if (!archOk) {
+            return {
+                ok: false,
+                error: `Plugin package targets architecture "${manifest.arch}" which is incompatible with ${curArch}.`
+            };
+        }
+    }
+
+    if (typeof manifest.bin === "string" && manifest.bin.trim()) {
+        if (!resolveSafeSubpath(pluginDir, manifest.bin)) {
+            return { ok: false, error: `Unsafe manifest.bin path: "${manifest.bin}".` };
+        }
+    }
+    if (typeof manifest.sidecarBinary === "string" && manifest.sidecarBinary.trim()) {
+        if (!resolveSafeSubpath(pluginDir, manifest.sidecarBinary)) {
+            return { ok: false, error: `Unsafe manifest.sidecarBinary path: "${manifest.sidecarBinary}".` };
+        }
+    }
+
+    if (manifest.entrypoints && typeof manifest.entrypoints === "object") {
+        for (const [k, v] of Object.entries(manifest.entrypoints)) {
+            if (typeof v !== "string" || !v.trim()) continue;
+            const resolved = resolveSafeSubpath(pluginDir, v);
+            if (!resolved) {
+                return { ok: false, error: `Unsafe manifest.entrypoints.${k} path: "${v}".` };
+            }
+            if (!fs.existsSync(resolved)) {
+                return { ok: false, error: `Missing declared entrypoint "${v}" (entrypoints.${k}).` };
+            }
+        }
+    }
+
+    return { ok: true };
+}
+
 function synthesizeManifestIfNeeded(pluginDir, pluginItem, version) {
     const manifestPath = path.join(pluginDir, "manifest.json");
     const existing = readJsonSafe(manifestPath, null);
@@ -1082,24 +1269,40 @@ function synthesizeManifestIfNeeded(pluginDir, pluginItem, version) {
     };
     const hasBin = fs.existsSync(path.join(pluginDir, "bin"));
 
-    if (existing && typeof existing === "object") {
-        // Always ensure version, entrypoints, and clean ipcPrefix are populated
+    if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+        // Ensure version, id, repo, entrypoints, bin, and clean ipcPrefix are populated
         existing.version = version || existing.version;
         if (!existing.id) existing.id = pluginItem.id;
+        if (!existing.name) existing.name = pluginItem.name || existing.id;
         if (!existing.repo && pluginItem.fullName) existing.repo = pluginItem.fullName;
+        if (!existing.folderName) existing.folderName = `src/userplugins/${String(existing.id || pluginItem.id).toLowerCase()}`;
         const curEp = (existing.entrypoints && typeof existing.entrypoints === "object") ? existing.entrypoints : {};
+        const safeEp = (val, fallback) => {
+            if (typeof val === "string" && val.trim() && resolveSafeSubpath(pluginDir, val)) return val.trim();
+            return fallback;
+        };
         existing.entrypoints = {
-            native: curEp.native || detectedEntrypoints.native,
-            renderer: curEp.renderer || detectedEntrypoints.renderer,
-            css: curEp.css || detectedEntrypoints.css,
-            preload: curEp.preload || detectedEntrypoints.preload
+            native: safeEp(curEp.native, detectedEntrypoints.native),
+            renderer: safeEp(curEp.renderer, detectedEntrypoints.renderer),
+            css: safeEp(curEp.css, detectedEntrypoints.css),
+            preload: safeEp(curEp.preload, detectedEntrypoints.preload)
         };
         if (existing.ipcPrefix) {
             existing.ipcPrefix = String(existing.ipcPrefix).replace(/^VencordPluginNative_/i, "").replace(/_+$/, "");
         } else {
             existing.ipcPrefix = existing.id || pluginItem.id;
         }
+        if (typeof existing.bin === "string" && existing.bin.trim() && !resolveSafeSubpath(pluginDir, existing.bin)) {
+            delete existing.bin;
+        }
         if (!existing.bin && hasBin) existing.bin = "bin";
+        if (Array.isArray(existing.allowFrameEmbedding)) {
+            existing.allowFrameEmbedding = existing.allowFrameEmbedding
+                .filter(h => typeof h === "string" && h.trim())
+                .map(h => h.trim().toLowerCase());
+        } else {
+            existing.allowFrameEmbedding = [];
+        }
         writeJsonAtomic(manifestPath, existing);
         return existing;
     }
@@ -1114,7 +1317,7 @@ function synthesizeManifestIfNeeded(pluginDir, pluginItem, version) {
         folderName: `src/userplugins/${pluginItem.id.toLowerCase()}`,
         entrypoints: detectedEntrypoints,
         csp: {},
-        allowFrameEmbedding: pluginItem.id === "CinemaCord" ? ["web.stremio.com", "app.strem.io"] : [],
+        allowFrameEmbedding: [],
         bin: hasBin ? "bin" : null
     };
     writeJsonAtomic(manifestPath, manifest);
@@ -1131,25 +1334,173 @@ function copyDirRecursive(srcDir, dstDir) {
     }
 }
 
-function stopSidecarProcesses(pluginDir) {
-    const binDir = path.join(pluginDir, "bin");
-    if (!fs.existsSync(binDir)) return;
+function sleepSync(ms) {
     try {
-        for (const entry of fs.readdirSync(binDir, { withFileTypes: true })) {
-            if (!entry.isFile()) continue;
-            const file = entry.name;
-            if (process.platform === "win32" && /\.exe$/i.test(file)) {
-                try {
-                    execFileSync("taskkill", ["/F", "/IM", file], { stdio: "ignore", timeout: 5000 });
-                } catch {}
-            } else if (process.platform !== "win32") {
-                try {
-                    const resolvedBin = path.resolve(binDir, file);
-                    execFileSync("pkill", ["-f", resolvedBin], { stdio: "ignore", timeout: 5000 });
-                } catch {}
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    } catch {
+        const end = Date.now() + ms;
+        while (Date.now() < end) {}
+    }
+}
+
+function renameWithRetrySync(src, dst, retries = 5, delayMs = 150) {
+    let lastErr;
+    for (let i = 0; i <= retries; i++) {
+        try {
+            fs.renameSync(src, dst);
+            return;
+        } catch (err) {
+            lastErr = err;
+            const code = err?.code;
+            if ((code === "EPERM" || code === "EBUSY" || code === "EACCES") && i < retries) {
+                sleepSync(delayMs);
+                continue;
+            }
+            throw err;
+        }
+    }
+    throw lastErr;
+}
+
+function rmWithRetrySync(target) {
+    if (!target || !fs.existsSync(target)) return;
+    fs.rmSync(target, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 });
+}
+
+function stopSidecarProcesses(pluginDir, log = () => {}, opts = {}) {
+    if (!pluginDir || !fs.existsSync(pluginDir)) return { stopped: 0, skipped: true };
+    const resolvedPluginDir = path.resolve(pluginDir);
+    const manifest = readJsonSafe(path.join(resolvedPluginDir, "manifest.json"), null);
+
+    const targets = [];
+    const seen = new Set();
+    const pushTarget = (t, isDir) => {
+        if (!t) return;
+        const key = `${isDir ? "D" : "F"}:${t.toLowerCase()}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            targets.push({ path: t, isDir });
+        }
+    };
+
+    const rawBin = (manifest && typeof manifest.bin === "string" && manifest.bin.trim())
+        ? manifest.bin.trim()
+        : "bin";
+    const resolvedBin = resolveSafeSubpath(resolvedPluginDir, rawBin);
+    if (!resolvedBin) {
+        log(`WARN skipping unsafe manifest.bin path "${rawBin}" in ${resolvedPluginDir}`);
+    } else if (fs.existsSync(resolvedBin)) {
+        pushTarget(resolvedBin, fs.statSync(resolvedBin).isDirectory());
+    }
+
+    if (manifest && typeof manifest.sidecarBinary === "string" && manifest.sidecarBinary.trim()) {
+        const resolvedSidecar = resolveSafeSubpath(resolvedPluginDir, manifest.sidecarBinary.trim());
+        if (!resolvedSidecar) {
+            log(`WARN skipping unsafe manifest.sidecarBinary path "${manifest.sidecarBinary}" in ${resolvedPluginDir}`);
+        } else if (fs.existsSync(resolvedSidecar)) {
+            pushTarget(resolvedSidecar, false);
+        }
+    }
+
+    if (opts.includeRootTree) {
+        pushTarget(resolvedPluginDir, true);
+    }
+
+    if (!targets.length) return { stopped: 0, skipped: true };
+
+    let stopped = 0;
+    if (process.platform === "win32") {
+        // Match strictly by ExecutablePath inside the target directory/file so generic names
+        // (e.g. ffmpeg.exe, node.exe) belonging to the user are never terminated.
+        const dirPrefixes = targets
+            .filter(t => t.isDir)
+            .map(t => (t.path.endsWith(path.sep) ? t.path : t.path + path.sep));
+        const exactFiles = targets.filter(t => !t.isDir).map(t => t.path);
+        const psScript = [
+            "$dirs = @(); if ($env:SC_STOP_DIRS) { $dirs = $env:SC_STOP_DIRS -split [char]0 | Where-Object { $_ } }",
+            "$files = @(); if ($env:SC_STOP_FILES) { $files = $env:SC_STOP_FILES -split [char]0 | Where-Object { $_ } }",
+            "$killed = 0",
+            "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object {",
+            "  $ep = $_.ExecutablePath",
+            "  if (-not $ep) { return }",
+            "  $hit = $false",
+            "  foreach ($d in $dirs) { if ($ep.StartsWith($d, [System.StringComparison]::OrdinalIgnoreCase)) { $hit = $true; break } }",
+            "  if (-not $hit) { foreach ($f in $files) { if ($ep.Equals($f, [System.StringComparison]::OrdinalIgnoreCase)) { $hit = $true; break } } }",
+            "  if ($hit) { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $killed++ }",
+            "}",
+            "Write-Output $killed"
+        ].join("\n");
+        try {
+            const out = execFileSync(
+                "powershell.exe",
+                ["-NoProfile", "-NonInteractive", "-Command", psScript],
+                {
+                    env: {
+                        ...process.env,
+                        SC_STOP_DIRS: dirPrefixes.join("\0"),
+                        SC_STOP_FILES: exactFiles.join("\0")
+                    },
+                    encoding: "utf8",
+                    timeout: 8000,
+                    stdio: ["ignore", "pipe", "ignore"]
+                }
+            ).trim();
+            stopped = parseInt(out, 10) || 0;
+            if (stopped > 0) sleepSync(200);
+        } catch (err) {
+            log(`WARN Windows sidecar stop failed for ${resolvedPluginDir}: ${err?.message || err}`);
+        }
+    } else {
+        const filesToKill = [];
+        const addFile = (f) => { if (!filesToKill.includes(f)) filesToKill.push(f); };
+        for (const t of targets) {
+            if (!t.isDir) {
+                addFile(t.path);
+                continue;
+            }
+            try {
+                for (const entry of fs.readdirSync(t.path, { withFileTypes: true })) {
+                    if (entry.isFile()) addFile(path.resolve(t.path, entry.name));
+                }
+            } catch {}
+        }
+        for (const f of filesToKill) {
+            try {
+                execFileSync("pkill", ["-f", escapeRegExp(f)], { stdio: "ignore", timeout: 5000 });
+                stopped++;
+            } catch {}
+        }
+    }
+
+    if (stopped > 0) log(`Stopped ${stopped} sidecar process(es) under ${resolvedPluginDir}`);
+    return { stopped, skipped: false };
+}
+
+function pruneOldPluginVersions(pluginRoot, keepVersions = [], log = () => {}) {
+    if (!pluginRoot || !fs.existsSync(pluginRoot)) return 0;
+    const resolvedRoot = path.resolve(pluginRoot);
+    const keepSet = new Set(keepVersions.filter(Boolean).map(v => String(v).trim()));
+    let removed = 0;
+    try {
+        for (const entry of fs.readdirSync(resolvedRoot, { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            const name = entry.name;
+            if (keepSet.has(name)) continue;
+            // Skip in-flight staging/backup directories belonging to another PID
+            if (/\.(?:staging|old)-\d+$/i.test(name)) continue;
+            const target = path.resolve(resolvedRoot, name);
+            if (!target.startsWith(resolvedRoot + path.sep)) continue;
+            try {
+                stopSidecarProcesses(target, log);
+                rmWithRetrySync(target);
+                removed++;
+                log(`Pruned old plugin version directory: ${target}`);
+            } catch (err) {
+                log(`WARN failed pruning ${target}: ${err?.message || err}`);
             }
         }
     } catch {}
+    return removed;
 }
 
 async function discoverPlugins({
@@ -1161,7 +1512,7 @@ async function discoverPlugins({
 }) {
     const cached = readJsonSafe(catalogCachePath, null);
     const now = Date.now();
-    if (!force && cached && Array.isArray(cached.items) && (now - (cached.updatedAt || 0)) < DISCOVERY_TTL_MS) {
+    if (!force && cached && cached.schemaVersion === CATALOG_SCHEMA_VERSION && Array.isArray(cached.items) && (now - (cached.updatedAt || 0)) < DISCOVERY_TTL_MS) {
         return { ...cached, fromCache: true };
     }
 
@@ -1204,6 +1555,7 @@ async function discoverPlugins({
         }
 
         const nextCache = {
+            schemaVersion: CATALOG_SCHEMA_VERSION,
             owner,
             topic,
             updatedAt: now,
@@ -1296,6 +1648,18 @@ async function _installOrUpdatePluginImpl({
         log(`Verified & extracted ${safeAssetName} (${zipInfo.extractedFiles} files, ${(zipInfo.totalBytes / 1024).toFixed(1)} KB)`);
 
         const srcRoot = findPluginRootDir(extractDir);
+        const rawManifestPath = path.join(srcRoot, "manifest.json");
+        if (fs.existsSync(rawManifestPath)) {
+            const rawManifest = readJsonSafe(rawManifestPath, null);
+            if (!rawManifest) {
+                throw new Error(`Invalid manifest.json in package "${safeAssetName}".`);
+            }
+            const validation = validateManifestForInstall(srcRoot, rawManifest);
+            if (!validation.ok) {
+                throw new Error(validation.error);
+            }
+        }
+
         const pluginRoot = path.resolve(pluginsDir, safeId);
         const destVersionDir = path.resolve(pluginRoot, safeVersion);
         if (!destVersionDir.startsWith(pluginRoot + path.sep)) {
@@ -1311,27 +1675,40 @@ async function _installOrUpdatePluginImpl({
             ? prevEntry.activeVersion
             : (prevEntry?.previousVersion || null);
 
-        // Atomic swap into plugins/<id>/<version>
+        // Stage and normalize inside plugins/<id>/<version>.staging-<pid> before stopping live sidecars
         stageDir = `${destVersionDir}.staging-${process.pid}`;
-        if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
+        if (fs.existsSync(stageDir)) rmWithRetrySync(stageDir);
         copyDirRecursive(srcRoot, stageDir);
         synthesizeManifestIfNeeded(stageDir, item, safeVersion);
+
+        // Stop running sidecars only right before the atomic swap (avoids EPERM/EBUSY on Windows)
+        if (prevEntry?.activeVersion) {
+            const activeDir = path.resolve(pluginRoot, String(prevEntry.activeVersion));
+            if (activeDir.startsWith(pluginRoot + path.sep)) {
+                stopSidecarProcesses(activeDir, log);
+            }
+        }
+        if (fs.existsSync(destVersionDir)) {
+            stopSidecarProcesses(destVersionDir, log);
+        }
 
         fs.mkdirSync(path.dirname(destVersionDir), { recursive: true });
         if (fs.existsSync(destVersionDir)) {
             const oldBackup = `${destVersionDir}.old-${process.pid}`;
-            try { fs.rmSync(oldBackup, { recursive: true, force: true }); } catch {}
-            fs.renameSync(destVersionDir, oldBackup);
+            try { rmWithRetrySync(oldBackup); } catch {}
+            renameWithRetrySync(destVersionDir, oldBackup);
             try {
-                fs.renameSync(stageDir, destVersionDir);
+                renameWithRetrySync(stageDir, destVersionDir);
                 stageDir = null;
-                try { fs.rmSync(oldBackup, { recursive: true, force: true }); } catch {}
+                try { rmWithRetrySync(oldBackup); } catch {}
             } catch (err) {
-                if (fs.existsSync(oldBackup)) fs.renameSync(oldBackup, destVersionDir);
+                if (fs.existsSync(oldBackup)) {
+                    try { renameWithRetrySync(oldBackup, destVersionDir); } catch {}
+                }
                 throw err;
             }
         } else {
-            fs.renameSync(stageDir, destVersionDir);
+            renameWithRetrySync(stageDir, destVersionDir);
             stageDir = null;
         }
 
@@ -1346,6 +1723,7 @@ async function _installOrUpdatePluginImpl({
             lastError: null
         };
         writeJsonAtomic(statePath, state);
+        pruneOldPluginVersions(pluginRoot, [safeVersion, previousVersion], log);
         log(`Installed ${safeId}@${safeVersion} (previous=${previousVersion || "none"})`);
 
         return {
@@ -1382,11 +1760,17 @@ function uninstallPlugin({ pluginId, dataDir, pluginsDir, statePath, log = () =>
     }
 
     if (existing?.activeVersion) {
-        stopSidecarProcesses(path.join(pluginRoot, String(existing.activeVersion)));
+        stopSidecarProcesses(path.join(pluginRoot, String(existing.activeVersion)), log);
     }
-
     if (fs.existsSync(pluginRoot)) {
-        fs.rmSync(pluginRoot, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+        try {
+            for (const entry of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
+                if (entry.isDirectory()) {
+                    stopSidecarProcesses(path.join(pluginRoot, entry.name), log);
+                }
+            }
+        } catch {}
+        rmWithRetrySync(pluginRoot);
     }
 
     // Also remove matching state entry ignoring hyphen/case differences
@@ -1401,7 +1785,7 @@ function uninstallPlugin({ pluginId, dataDir, pluginsDir, statePath, log = () =>
         if (modified) writeJsonAtomic(statePath, state);
     }
 
-    // Handle external legacy installations cleanly too
+    // Legacy compatibility: clean up pre-SuperCord standalone installations if present
     const baseDir = dataDir ? path.dirname(dataDir) : path.dirname(path.dirname(pluginsDir));
     const targetJsonPath = path.join(dataDir || path.dirname(pluginsDir), "target.json");
     if (normTarget === "discordp2p") {
@@ -1417,25 +1801,19 @@ function uninstallPlugin({ pluginId, dataDir, pluginsDir, statePath, log = () =>
                 try { fs.unlinkSync(targetJsonPath); } catch {}
             }
         }
-        stopSidecarProcesses(path.join(p2pDir, "bundles", "addon-dist"));
-        if (process.platform === "win32") {
-            try { execFileSync("taskkill", ["/F", "/IM", "DiscordP2P-Standalone.exe"], { stdio: "ignore", timeout: 4000 }); } catch {}
-        }
-        if (fs.existsSync(p2pDir)) {
-            fs.rmSync(p2pDir, { recursive: true, force: true });
-        }
+        stopSidecarProcesses(path.join(p2pDir, "bundles", "addon-dist"), log);
+        stopSidecarProcesses(p2pDir, log, { includeRootTree: true });
+        rmWithRetrySync(p2pDir);
     } else if (normTarget === "screenshareenhanced") {
         const ssDir = path.join(baseDir, "ScreenShareEnhanced");
-        stopSidecarProcesses(path.join(ssDir, "addon-dist"));
-        if (fs.existsSync(ssDir)) {
-            fs.rmSync(ssDir, { recursive: true, force: true });
-        }
+        stopSidecarProcesses(path.join(ssDir, "addon-dist"), log);
+        stopSidecarProcesses(ssDir, log, { includeRootTree: true });
+        rmWithRetrySync(ssDir);
     } else if (normTarget === "cinemacord") {
         const ccDir = path.join(baseDir, "CinemaCord");
-        stopSidecarProcesses(path.join(ccDir, "addon-dist"));
-        if (fs.existsSync(ccDir)) {
-            fs.rmSync(ccDir, { recursive: true, force: true });
-        }
+        stopSidecarProcesses(path.join(ccDir, "addon-dist"), log);
+        stopSidecarProcesses(ccDir, log, { includeRootTree: true });
+        rmWithRetrySync(ccDir);
     }
 
     log(`Uninstalled plugin ${safeId}`);
@@ -1585,7 +1963,7 @@ function registerSuperCordIpc({
     pluginsDir,
     statePath,
     catalogCachePath,
-    version = "0.2.0",
+    version = "0.2.1",
     safeModeActive = false,
     loadedPluginIds = [],
     log = () => {}
@@ -1971,6 +2349,13 @@ module.exports = {
     assertHttpsUrl,
     buildPlatformAssetCandidates,
     selectBestAssetFromApi,
+    getPlatformSuffixes,
+    getApiPlatformAliases,
+    isBlacklistedAssetName,
+    resolveSafeSubpath,
+    validateManifestForInstall,
+    stopSidecarProcesses,
+    pruneOldPluginVersions,
     findPluginRootDir,
     synthesizeManifestIfNeeded,
     downloadFileHttps,

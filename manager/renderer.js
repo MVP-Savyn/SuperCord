@@ -531,14 +531,14 @@
     }
 
     const bootstrap = window.__SUPERCORD_BOOTSTRAP__ || {
-        version: "0.2.0",
+        version: "0.2.1",
         safeModeActive: false,
         safeModeCount: 0,
         loadedPlugins: []
     };
 
     const uiState = {
-        version: bootstrap.version || "0.2.0",
+        version: bootstrap.version || "0.2.1",
         lang: detectInitialLang(),
         safeModeActive: Boolean(bootstrap.safeModeActive),
         plugins: (bootstrap.loadedPlugins || []).map(p => ({

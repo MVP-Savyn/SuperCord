@@ -97,18 +97,189 @@ assert.equal(manager.assertHttpsUrl("https://github.com/MVP-Savyn/CinemaCord"), 
 assert.throws(() => manager.assertHttpsUrl("http://github.com/foo"));
 assert.throws(() => manager.assertHttpsUrl("file:///etc/passwd"));
 
-// 2. Asset candidates (including hyphen-compacted ScreenShare-Enhanced -> ScreenShareEnhanced)
-const ssCandidates = manager.buildPlatformAssetCandidates("ScreenShare-Enhanced", "v1.1.0", "MVP-Savyn/ScreenShare-Enhanced");
-const ssNames = ssCandidates.map(c => c.name);
-if (process.platform === "win32") {
-    assert.ok(ssNames.includes("ScreenShareEnhanced-win-x64.zip"), `Expected ScreenShareEnhanced-win-x64.zip in ${ssNames.join(",")}`);
-}
-
-const pickedApi = manager.selectBestAssetFromApi([
-    { name: "DiscordP2P-Vencord-Bundle.zip", browser_download_url: "https://example.com/bundle.zip" },
-    { name: "DiscordP2P-Addon.zip", browser_download_url: "https://example.com/addon.zip" }
+// 2. Asset candidates (strict platform/arch priority, universal/addon fallback, blacklist, no wrong-OS)
+const ssCandidatesWin = manager.buildPlatformAssetCandidates("ScreenShare-Enhanced", "v1.1.0", "MVP-Savyn/ScreenShare-Enhanced", "win32", "x64");
+const ssNamesWin = ssCandidatesWin.map(c => c.name);
+assert.deepEqual(ssNamesWin, [
+    "ScreenShare-Enhanced-win-x64.zip",
+    "ScreenShareEnhanced-win-x64.zip",
+    "ScreenShare-Enhanced-universal.zip",
+    "ScreenShareEnhanced-universal.zip",
+    "ScreenShare-Enhanced-Addon.zip",
+    "ScreenShareEnhanced-Addon.zip"
 ]);
-assert.equal(pickedApi.name, "DiscordP2P-Addon.zip");
+
+const ssCandidatesMacArm = manager.buildPlatformAssetCandidates("ScreenShare-Enhanced", "v1.1.0", "MVP-Savyn/ScreenShare-Enhanced", "darwin", "arm64");
+assert.equal(ssCandidatesMacArm[0].name, "ScreenShare-Enhanced-macos-universal.zip");
+assert.ok(ssCandidatesMacArm.map(c => c.name).indexOf("ScreenShareEnhanced-macos-arm64.zip") < ssCandidatesMacArm.map(c => c.name).indexOf("ScreenShareEnhanced-macos-x64.zip"));
+
+// Platform zip beats -universal.zip and -Addon.zip
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "DiscordP2P-Addon.zip", browser_download_url: "https://example.com/addon.zip" },
+        { name: "DiscordP2P-universal.zip", browser_download_url: "https://example.com/univ.zip" },
+        { name: "DiscordP2P-win-x64.zip", browser_download_url: "https://example.com/win.zip" },
+        { name: "DiscordP2P-Vencord-Bundle.zip", browser_download_url: "https://example.com/bundle.zip" }
+    ], "win32", "x64")?.name,
+    "DiscordP2P-win-x64.zip"
+);
+
+// Universal zip beats -Addon.zip when platform zip is absent
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "MyPlugin-Addon.zip", browser_download_url: "https://example.com/addon.zip" },
+        { name: "MyPlugin-universal.zip", browser_download_url: "https://example.com/univ.zip" }
+    ], "win32", "x64")?.name,
+    "MyPlugin-universal.zip"
+);
+
+// -Addon.zip works as pure-JS fallback when no platform or universal zip exists
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "CinemaCord-Vencord-Bundle.zip", browser_download_url: "https://example.com/bundle.zip" },
+        { name: "CinemaCord-Addon.zip", browser_download_url: "https://example.com/addon.zip" }
+    ], "linux", "x64")?.name,
+    "CinemaCord-Addon.zip"
+);
+
+// Legacy platform aliases still work via API selection
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "LegacyPlugin-linux-amd64.zip", browser_download_url: "https://example.com/linux.zip" },
+        { name: "LegacyPlugin-Addon.zip", browser_download_url: "https://example.com/addon.zip" }
+    ], "linux", "x64")?.name,
+    "LegacyPlugin-linux-amd64.zip"
+);
+
+// macOS preference order: universal > arm64 > x64 (Rosetta on arm64)
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "Foo-macos-x64.zip", browser_download_url: "https://example.com/x64.zip" },
+        { name: "Foo-macos-arm64.zip", browser_download_url: "https://example.com/arm64.zip" },
+        { name: "Foo-macos-universal.zip", browser_download_url: "https://example.com/univ.zip" }
+    ], "darwin", "arm64")?.name,
+    "Foo-macos-universal.zip"
+);
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "Foo-macos-x64.zip", browser_download_url: "https://example.com/x64.zip" },
+        { name: "Foo-macos-arm64.zip", browser_download_url: "https://example.com/arm64.zip" }
+    ], "darwin", "arm64")?.name,
+    "Foo-macos-arm64.zip"
+);
+
+// Blacklisted installers/bundles/standalone and non-zips return null
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "Foo-Bundle.zip", browser_download_url: "https://example.com/1.zip" },
+        { name: "Foo-Installer.zip", browser_download_url: "https://example.com/2.zip" },
+        { name: "Foo-Standalone.zip", browser_download_url: "https://example.com/3.zip" },
+        { name: "Foo-Vencord-Bundle-win-x64.zip", browser_download_url: "https://example.com/4.zip" },
+        { name: "Foo-Installer.exe", browser_download_url: "https://example.com/5.exe" },
+        { name: "Foo-linux-x64.tar.gz", browser_download_url: "https://example.com/6.tar.gz" },
+        { name: "Foo-mac.dmg", browser_download_url: "https://example.com/7.dmg" }
+    ], "win32", "x64"),
+    null
+);
+
+// Never fall back to another OS/arch zip
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "Foo-linux-x64.zip", browser_download_url: "https://example.com/linux.zip" },
+        { name: "Foo-macos-universal.zip", browser_download_url: "https://example.com/mac.zip" },
+        { name: "Foo-linux-universal.zip", browser_download_url: "https://example.com/linux-u.zip" }
+    ], "win32", "x64"),
+    null
+);
+assert.equal(
+    manager.selectBestAssetFromApi([
+        { name: "Foo-win-arm64.zip", browser_download_url: "https://example.com/arm.zip" }
+    ], "win32", "x64"),
+    null
+);
+
+// 2b. Manifest validation, path traversal guards, and version pruning
+{
+    const mvTmp = fs.mkdtempSync(path.join(os.tmpdir(), "supercord-mv-"));
+    try {
+        fs.writeFileSync(path.join(mvTmp, "addon-native.cjs"), "module.exports = {};");
+        fs.writeFileSync(path.join(mvTmp, "addon-renderer.js"), "console.log(1);");
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            platforms: ["windows-x64", "linux-amd64"],
+            bin: "bin",
+            entrypoints: { native: "addon-native.cjs", renderer: "addon-renderer.js", css: null }
+        }, "win32", "x64").ok, true);
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            platforms: ["linux-x64"]
+        }, "win32", "x64").ok, false);
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            platform: "darwin",
+            arch: "amd64"
+        }, "darwin", "arm64").ok, true); // Rosetta allowed on macOS arm64
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            platform: "linux",
+            arch: "x64"
+        }, "linux", "arm64").ok, false);
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            bin: "../../Windows/System32"
+        }, "win32", "x64").ok, false);
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            sidecarBinary: "../outside.exe"
+        }, "win32", "x64").ok, false);
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            entrypoints: { native: "../evil.cjs" }
+        }, "win32", "x64").ok, false);
+
+        assert.equal(manager.validateManifestForInstall(mvTmp, {
+            id: "Demo",
+            entrypoints: { native: "missing.cjs" }
+        }, "win32", "x64").ok, false);
+
+        // Version pruning keeps activeVersion, previousVersion, and unrelated staging dirs
+        const pRoot = path.join(mvTmp, "PluginA");
+        for (const d of ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.0.staging-99999"]) {
+            fs.mkdirSync(path.join(pRoot, d), { recursive: true });
+        }
+        const pruned = manager.pruneOldPluginVersions(pRoot, ["0.4.0", "0.3.0"]);
+        assert.equal(pruned, 2);
+        assert.equal(fs.existsSync(path.join(pRoot, "0.4.0")), true);
+        assert.equal(fs.existsSync(path.join(pRoot, "0.3.0")), true);
+        assert.equal(fs.existsSync(path.join(pRoot, "0.4.0.staging-99999")), true);
+        assert.equal(fs.existsSync(path.join(pRoot, "0.2.0")), false);
+        assert.equal(fs.existsSync(path.join(pRoot, "0.1.0")), false);
+
+        // stopSidecarProcesses safely skips traversal bin paths
+        const badBinDir = path.join(mvTmp, "BadBin");
+        fs.mkdirSync(badBinDir, { recursive: true });
+        fs.writeFileSync(path.join(badBinDir, "manifest.json"), JSON.stringify({ id: "BadBin", bin: "../../" }));
+        const warnings = [];
+        const stopRes = manager.stopSidecarProcesses(badBinDir, (m) => warnings.push(m));
+        assert.equal(stopRes.stopped, 0);
+        assert.ok(warnings.some(w => w.includes("unsafe manifest.bin")));
+
+        // Verify hardcoded taskkill /IM DiscordP2P-Standalone.exe is removed
+        const mainSource = fs.readFileSync(path.join(root, "manager", "main.cjs"), "utf8");
+        assert.equal(mainSource.includes("DiscordP2P-Standalone.exe"), false);
+        assert.equal(mainSource.includes("SHA256SUMS"), false);
+        assert.equal(mainSource.includes('pluginItem.id === "CinemaCord"'), false);
+    } finally {
+        fs.rmSync(mvTmp, { recursive: true, force: true });
+    }
+}
 
 // 3. Anti-Zip-Slip tests
 assert.throws(() => zip.sanitizeZipEntryPath("../evil.txt"));

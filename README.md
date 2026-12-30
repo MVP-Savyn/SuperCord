@@ -19,9 +19,14 @@ SuperCord/
 │   ├── macos/postinstall    # Preserva firma de Discord.app (Krisp)
 │   ├── macos/build-macos-pkg.sh
 │   └── linux/install.sh     # Distros + Flatpak
+├── PLUGIN_PACKAGING.md      # Contrato estándar para crear y publicar plugins
 └── scripts/
     └── smoke-test.mjs       # Pruebas rápidas en Node (ZIP, anti-Zip-Slip, blindaje, loader)
 ```
+
+## Contrato de plugins
+
+Todo plugin compatible con el topic `supercord-plugin` debe seguir las reglas de [PLUGIN_PACKAGING.md](./PLUGIN_PACKAGING.md): nombres de `.zip` por plataforma/arquitectura (`-win-x64.zip`, `-linux-x64.zip`, `-macos-universal.zip`, con fallback `-universal.zip` / `-Addon.zip`), `manifest.json` estándar, carpeta `bin/` para binarios sidecar y cero instaladores o bundles en el repo del plugin.
 
 ## Estructura en disco en tiempo de ejecución
 

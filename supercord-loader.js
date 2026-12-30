@@ -18,9 +18,9 @@ const rawFs = (() => {
 const SUPERCORD_DIR = __dirname;
 const SUPERCORD_VERSION = (() => {
     try {
-        return require(path.join(SUPERCORD_DIR, "package.json")).version || "0.2.0";
+        return require(path.join(SUPERCORD_DIR, "package.json")).version || "0.2.1";
     } catch {
-        return "0.2.0";
+        return "0.2.1";
     }
 })();
 const HOME_DIR = os.homedir();
@@ -436,14 +436,42 @@ function ensureDiscordShimsCurrent() {
     }
 }
 
+function compareSemverDesc(a, b) {
+    const parse = (v) => String(v || "").trim().replace(/^v/i, "").split("-")[0].split(".").map(n => parseInt(n, 10) || 0);
+    const pa = parse(a);
+    const pb = parse(b);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+        const diff = (pb[i] || 0) - (pa[i] || 0);
+        if (diff !== 0) return diff;
+    }
+    return String(b || "").localeCompare(String(a || ""));
+}
+
+function resolveSafeSubpath(baseDir, relPath) {
+    if (typeof relPath !== "string") return null;
+    const trimmed = relPath.trim();
+    if (!trimmed || trimmed.includes("\0")) return null;
+    if (path.isAbsolute(trimmed) || /^[a-zA-Z]:/.test(trimmed)) return null;
+    const resolvedBase = path.resolve(baseDir);
+    const resolved = path.resolve(resolvedBase, trimmed);
+    if (resolved !== resolvedBase && !resolved.startsWith(resolvedBase + path.sep)) {
+        return null;
+    }
+    return resolved;
+}
+
 function resolveEntrypoints(pluginDir, manifest) {
     const existing = (manifest && typeof manifest.entrypoints === "object" && manifest.entrypoints) ? manifest.entrypoints : {};
     const pick = (cur, candidates) => {
-        if (cur && fs.existsSync(path.join(pluginDir, cur))) return cur;
+        if (cur && typeof cur === "string") {
+            const safeCur = resolveSafeSubpath(pluginDir, cur);
+            if (safeCur && fs.existsSync(safeCur)) return cur.trim();
+        }
         for (const c of candidates) {
             if (fs.existsSync(path.join(pluginDir, c))) return c;
         }
-        return cur || null;
+        return null;
     };
     return {
         native: pick(existing.native, ["addon-native.cjs", "native.cjs", "main.cjs"]),
@@ -489,15 +517,16 @@ function discoverInstalledPluginEntries(state) {
                 const id = dirent.name;
                 const idDir = path.join(PLUGINS_DIR, id);
                 const versions = fs.readdirSync(idDir, { withFileTypes: true })
-                    .filter(d => d.isDirectory() && fs.existsSync(path.join(idDir, d.name, "manifest.json")))
+                    .filter(d => d.isDirectory() && !/\.(?:staging|old)-\d+$/i.test(d.name) && fs.existsSync(path.join(idDir, d.name, "manifest.json")))
                     .map(d => d.name)
-                    .sort()
-                    .reverse();
+                    .sort(compareSemverDesc);
                 if (!versions.length) continue;
                 const activeVersion = versions[0];
                 const pluginDir = path.join(idDir, activeVersion);
                 const manifest = readJsonSafe(path.join(pluginDir, "manifest.json"), null);
                 if (!manifest) continue;
+                manifest.entrypoints = resolveEntrypoints(pluginDir, manifest);
+                manifest.ipcPrefix = normalizeIpcPrefix(manifest.ipcPrefix, manifest.id || id);
                 state.plugins[id] = {
                     id,
                     repo: manifest.repo || null,
