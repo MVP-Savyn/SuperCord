@@ -526,36 +526,31 @@ export async function createAquaticStage(canvas) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
   camera.position.set(0, 0, 6.2);
 
-  // Post-proceso FXAA ligero SOLO en Gecko (Firefox / Zen Browser) para suavizar siluetas donde ANGLE/MSAA falla
+  // Post-proceso SMAA (Subpixel Morphological AA) SOLO en Gecko (Firefox / Zen Browser)
+  // 100% independiente de MSAA/ANGLE en Windows y sin coste en Chromium/Safari
   let geckoComposer = null;
-  let geckoFxaaPass = null;
+  let geckoSmaaPass = null;
   if (isGecko && tier !== "low") {
     try {
       const [
         { EffectComposer },
         { RenderPass },
         { OutputPass },
-        { ShaderPass },
-        { FXAAShader }
+        { SMAAPass }
       ] = await Promise.all([
         import("three/addons/postprocessing/EffectComposer.js"),
         import("three/addons/postprocessing/RenderPass.js"),
         import("three/addons/postprocessing/OutputPass.js"),
-        import("three/addons/postprocessing/ShaderPass.js"),
-        import("three/addons/shaders/FXAAShader.js")
+        import("three/addons/postprocessing/SMAAPass.js")
       ]);
-      const rt = new THREE.WebGLRenderTarget(1, 1, {
-        type: THREE.HalfFloatType,
-        samples: 4
-      });
-      geckoComposer = new EffectComposer(renderer, rt);
+      geckoComposer = new EffectComposer(renderer);
       geckoComposer.addPass(new RenderPass(scene, camera));
       geckoComposer.addPass(new OutputPass());
-      geckoFxaaPass = new ShaderPass(FXAAShader);
-      geckoComposer.addPass(geckoFxaaPass);
+      geckoSmaaPass = new SMAAPass(1, 1);
+      geckoComposer.addPass(geckoSmaaPass);
     } catch {
       geckoComposer = null;
-      geckoFxaaPass = null;
+      geckoSmaaPass = null;
     }
   }
 
@@ -1087,13 +1082,9 @@ export async function createAquaticStage(canvas) {
     currentDpr = getTargetDpr(tier);
     renderer.setPixelRatio(currentDpr);
     renderer.setSize(w, h, false);
-    if (geckoComposer && geckoFxaaPass) {
+    if (geckoComposer && geckoSmaaPass) {
       geckoComposer.setPixelRatio(currentDpr);
       geckoComposer.setSize(w, h);
-      geckoFxaaPass.material.uniforms.resolution.value.set(
-        1 / Math.max(1, w * currentDpr),
-        1 / Math.max(1, h * currentDpr)
-      );
     }
     const aspect = w / h;
     camera.aspect = aspect;
