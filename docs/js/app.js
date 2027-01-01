@@ -93,6 +93,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const savynManifestoLive = document.getElementById("savynManifestoLive");
   const creditsLeadLabel = document.getElementById("creditsLeadLabel");
   const creditsLinksWrap = document.getElementById("creditsLinksWrap");
+  const creditsLegalNote = document.getElementById("creditsLegalNote");
+  const donateLegalNote = document.getElementById("donateLegalNote");
 
   // Modales nativos de Linux y Donaciones
   const linuxInstallModal = document.getElementById("linuxInstallModal");
@@ -185,6 +187,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   savynAuthorHandle.textContent = copy.scene3.authorHandle;
   savynManifestoGhost.textContent = copy.scene3.authorManifesto;
   creditsLeadLabel.textContent = copy.scene3.creditsLead;
+  if (creditsLegalNote) creditsLegalNote.textContent = copy.scene3.legalNotice;
+  if (donateLegalNote) donateLegalNote.textContent = copy.scene3.legalNotice;
 
   linuxInstallModal?.setAttribute("aria-label", copy.linuxModal.title);
   linuxCurlCode.textContent = copy.linuxModal.cmd;
@@ -430,6 +434,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       savynManifestoLive.textContent = copy.scene3.authorManifesto;
     }
     creditsLeadLabel.textContent = copy.scene3.creditsLead;
+  if (creditsLegalNote) creditsLegalNote.textContent = copy.scene3.legalNotice;
+  if (donateLegalNote) donateLegalNote.textContent = copy.scene3.legalNotice;
 
     linuxInstallModal?.setAttribute("aria-label", copy.linuxModal.title);
     linuxCurlCode.textContent = copy.linuxModal.cmd;

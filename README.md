@@ -160,4 +160,6 @@ Para crear o empaquetar un plugin compatible con el topic `supercord-plugin`, co
 
 SuperCord está construido sobre tecnología abierta y funciona gracias al trabajo de las comunidades de [Vencord](https://vencord.dev/), [Equicord](https://equicord.org/), [Cloudflare Tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/), [Rust / str0m](https://github.com/algesten/str0m) y [Stremio / OpenSubtitles](https://www.stremio.com/).
 
-Distribuido bajo licencia **GPL-3.0**. Creado por [Savyn (@MVP-Savyn)](https://github.com/MVP-Savyn).
+Distribuido bajo licencia **[GPL-3.0](./LICENSE)**. Creado por [Savyn (@MVP-Savyn)](https://github.com/MVP-Savyn).
+
+> SuperCord es un proyecto independiente y gratuito, sin afiliación ni respaldo de Discord Inc., Vencord ni Equicord. Las donaciones son voluntarias para apoyar el desarrollo.

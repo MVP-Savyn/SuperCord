@@ -2190,6 +2190,21 @@ dialog.water-modal-dialog a:focus-visible {
   gap: 6px;
 }
 
+.credits-legal-note {
+  margin: 2px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: rgba(168, 208, 240, 0.62);
+}
+
+.donate-legal-note {
+  margin: 14px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.42;
+  color: rgba(168, 208, 240, 0.66);
+  text-align: center;
+}
+
 .credit-link {
   font-size: 0.75rem;
   font-weight: 500;

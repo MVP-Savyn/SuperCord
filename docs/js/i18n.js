@@ -118,6 +118,8 @@ export const I18N = {
       authorManifesto:
         "He creado SuperCord para desbloquear los límites principales de Discord, convirtiéndolo en lo que debería ser desde un principio. Todo funciona de forma gratuita y sin abusar de las API de discord.",
       creditsLead: "Construido sobre tecnología abierta",
+      legalNotice:
+        "SuperCord es un proyecto independiente y gratuito, sin afiliación ni respaldo de Discord Inc., Vencord ni Equicord. Las donaciones son voluntarias para apoyar el desarrollo.",
       credits: [
         { name: "Vencord", url: "https://vencord.dev/" },
         { name: "Equicord", url: "https://equicord.org/" },
@@ -239,6 +241,8 @@ export const I18N = {
       authorManifesto:
         "I created SuperCord to unlock Discord's main limits, turning it into what it should have been from the start. Everything works for free and without abusing Discord's APIs.",
       creditsLead: "Built on open technology",
+      legalNotice:
+        "SuperCord is an independent, free project not affiliated with or endorsed by Discord Inc., Vencord, or Equicord. Donations are voluntary to support development.",
       credits: [
         { name: "Vencord", url: "https://vencord.dev/" },
         { name: "Equicord", url: "https://equicord.org/" },
@@ -360,6 +364,8 @@ export const I18N = {
       authorManifesto:
         "Criei o SuperCord para desbloquear os principais limites do Discord, transformando-o no que deveria ser desde o início. Tudo funciona gratuitamente e sem abusar das APIs do Discord.",
       creditsLead: "Construído sobre tecnologia aberta",
+      legalNotice:
+        "O SuperCord é um projeto independente e gratuito, sem afiliação nem apoio da Discord Inc., Vencord ou Equicord. As doações são voluntárias para apoiar o desenvolvimento.",
       credits: [
         { name: "Vencord", url: "https://vencord.dev/" },
         { name: "Equicord", url: "https://equicord.org/" },
@@ -481,6 +487,8 @@ export const I18N = {
       authorManifesto:
         "J'ai créé SuperCord pour débloquer les principales limites de Discord et en faire ce qu'il aurait dû être dès le début. Tout fonctionne gratuitement et sans abuser des API de Discord.",
       creditsLead: "Construit sur des technologies ouvertes",
+      legalNotice:
+        "SuperCord est un projet indépendant et gratuit, sans affiliation ni soutien de Discord Inc., Vencord ou Equicord. Les dons sont volontaires pour soutenir le développement.",
       credits: [
         { name: "Vencord", url: "https://vencord.dev/" },
         { name: "Equicord", url: "https://equicord.org/" },
