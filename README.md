@@ -1,12 +1,5 @@
 <div align="center">
 
-<a href="https://mvp-savyn.github.io/SuperCord/">
-  <img src="./docs/assets/og-preview.png" alt="SuperCord — Las mejoras que Discord necesita para ser perfecto" width="100%" />
-</a>
-
-<br />
-<br />
-
 # SuperCord
 
 **Las mejoras que Discord necesita para ser perfecto.**
@@ -33,6 +26,12 @@ Cargador ligero, no destructivo y gratuito sobre **Vencord** y **Equicord** que 
   <img src="https://img.shields.io/badge/Compatible-Vencord%20%26%20Equicord-0c2d52?style=flat-square" alt="Vencord y Equicord" />
   <img src="https://img.shields.io/badge/Licencia-GPL--3.0-0c2d52?style=flat-square" alt="Licencia GPL-3.0" />
 </p>
+
+<br />
+
+<a href="https://mvp-savyn.github.io/SuperCord/">
+  <img src="./docs/assets/og-preview.jpg" alt="SuperCord — Las mejoras que Discord necesita para ser perfecto" width="100%" />
+</a>
 
 </div>
 
