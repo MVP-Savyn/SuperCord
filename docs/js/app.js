@@ -664,7 +664,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (typeof ResizeObserver !== "undefined" && scene3IconSpacer) {
     const spacerObs = new ResizeObserver(() => requestAnimationFrame(syncScene3Layout));
     spacerObs.observe(scene3IconSpacer);
+    if (pluginCatalogDock) spacerObs.observe(pluginCatalogDock);
   }
+  document.fonts?.ready?.then(() => requestAnimationFrame(syncScene3Layout));
 
   function showScene2Toast(message) {
     scene2Toast.textContent = message;
@@ -1179,6 +1181,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     scene3Tl = gsap.timeline({
       onComplete: () => {
+        gsap.set(scene3.querySelector(".scene3-hero"), { clearProps: "transform,opacity" });
+        syncScene3Layout();
         isTransitioning = false;
       }
     });

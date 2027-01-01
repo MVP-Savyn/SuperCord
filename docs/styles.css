@@ -1040,10 +1040,10 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   max-width: 1120px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 20px 28px 22px;
+  padding: 64px 28px 22px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 18px;
   position: relative;
 }
@@ -1251,6 +1251,7 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   text-align: center;
   gap: 10px;
   width: 100%;
+  margin-top: auto;
   position: relative;
   z-index: 4;
   opacity: calc(1 - var(--catalog-scroll, 0));
@@ -1281,7 +1282,7 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   flex-direction: column;
   align-items: center;
   margin-top: 4px;
-  margin-bottom: 72px;
+  margin-bottom: 86px;
 }
 
 .bubble-cascade-cta {
@@ -1590,6 +1591,7 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  margin-bottom: auto;
 }
 
 .catalog-label {
@@ -2212,7 +2214,7 @@ dialog.water-modal-dialog a:focus-visible {
     right: 26px;
   }
   .scene3-inner {
-    padding: 14px 26px 14px;
+    padding: 54px 26px 14px;
     gap: 10px;
   }
   .scene3-topbar {
@@ -2228,7 +2230,7 @@ dialog.water-modal-dialog a:focus-visible {
     gap: 6px;
   }
   .scene3-downloads {
-    margin-bottom: 68px;
+    margin-bottom: 76px;
   }
   .catalog-card {
     padding: 11px 14px;
@@ -2264,12 +2266,14 @@ dialog.water-modal-dialog a:focus-visible {
   }
   .scene3-inner {
     padding: 16px 18px 28px;
+    justify-content: space-between;
     gap: 20px;
   }
   .catalog-scroll-header {
     display: none;
   }
   .scene3-hero {
+    margin-top: 0;
     opacity: 1 !important;
     transform: none !important;
   }
@@ -2303,6 +2307,7 @@ dialog.water-modal-dialog a:focus-visible {
   }
   .plugin-catalog-dock {
     display: none;
+    margin-bottom: 0;
   }
   .savyn-final-avatar {
     width: 50px;
