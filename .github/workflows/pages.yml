@@ -1,0 +1,73 @@
+name: Deploy SuperCord Web to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Generate dynamic plugin catalog snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_OWNER: ${{ github.repository_owner }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const headers = { Accept: "application/vnd.github+json", Authorization: `Bearer ${process.env.GH_TOKEN}` };
+            (async () => {
+              try {
+                const res = await fetch(`https://api.github.com/search/repositories?q=user:${process.env.GH_OWNER}+topic:supercord-plugin&sort=updated&per_page=24`, { headers });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                const data = await res.json();
+                const items = Array.isArray(data.items) ? data.items : [];
+                for (const repo of items) {
+                  const branch = repo.default_branch || "main";
+                  for (const rel of ["manifest.json", "addon-dist/manifest.json"]) {
+                    try {
+                      const mr = await fetch(`https://raw.githubusercontent.com/${repo.full_name}/${branch}/${rel}`);
+                      if (mr.ok) {
+                        const mj = await mr.json();
+                        if (mj && mj.i18n && typeof mj.i18n === "object") {
+                          repo.i18n = mj.i18n;
+                          break;
+                        }
+                      }
+                    } catch {}
+                  }
+                }
+                fs.writeFileSync("./docs/catalog-snapshot.json", JSON.stringify({ items }), "utf8");
+              } catch {
+                fs.writeFileSync("./docs/catalog-snapshot.json", "{\"items\":[]}", "utf8");
+              }
+            })();
+          '
+      - name: Upload docs artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./docs
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

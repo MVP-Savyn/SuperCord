@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SuperCord — Las mejoras que Discord necesita para ser perfecto</title>
+  <meta name="description" content="Desbloquea los límites de Discord gratis y sin abusar de sus APIs: envíos sin límite, pantalla 4K 120 FPS por GPU, Watch Together sin anuncios, vídeos locales y Stremio en llamada." />
+  <meta name="theme-color" content="#04152c" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SuperCord" />
+  <meta property="og:url" content="https://mvp-savyn.github.io/SuperCord/" />
+  <meta property="og:title" content="SuperCord — Las mejoras que Discord necesita para ser perfecto" />
+  <meta property="og:description" content="Desbloquea los límites de Discord gratis y sin abusar de sus APIs: envíos sin límite, pantalla 4K 120 FPS por GPU, Watch Together sin anuncios, vídeos locales y Stremio en llamada." />
+  <meta property="og:image" content="https://mvp-savyn.github.io/SuperCord/assets/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SuperCord — Las mejoras que Discord necesita para ser perfecto" />
+  <meta name="twitter:description" content="Desbloquea los límites de Discord gratis y sin abusar de sus APIs: envíos sin límite, pantalla 4K 120 FPS por GPU, Watch Together sin anuncios, vídeos locales y Stremio en llamada." />
+  <meta name="twitter:image" content="https://mvp-savyn.github.io/SuperCord/assets/og-preview.png" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+      "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/+esm"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Un único lienzo WebGL para que el agua 3D refracte en tiempo real las cáusticas del fondo -->
+  <canvas id="stage3dCanvas" aria-hidden="true"></canvas>
+
+  <!-- Selector discreto de idioma (banderas solo al desplegar) -->
+  <div class="lang-switcher" id="langSwitcher">
+    <button
+      type="button"
+      class="lang-switcher-btn"
+      id="btnLangSwitcher"
+      aria-haspopup="listbox"
+      aria-expanded="false"
+      aria-label="Cambiar idioma"
+    >
+      <span id="activeLangCode">ES</span>
+    </button>
+    <div class="lang-switcher-menu" id="langSwitcherMenu" role="listbox" hidden></div>
+  </div>
+
+  <main class="ui-overlay" id="scene1" aria-label="Introducción SuperCord">
+    <!-- Foto de Savyn centrada encima de "Savyn" 3D -->
+    <div class="savyn-top-badge" id="savynTopBadge">
+      <div class="savyn-drop-ring">
+        <img
+          src="https://github.com/MVP-Savyn.png?size=200"
+          alt="Avatar de Savyn en GitHub"
+          width="74"
+          height="74"
+        />
+      </div>
+      <span class="savyn-de-label" id="savynDeLabel">creador:</span>
+    </div>
+
+    <!-- Botón único de cristal de agua centrado bajo "SuperCord" 3D -->
+    <div class="intro-cta-wrap" id="introCtaWrap">
+      <button type="button" class="water-cta-btn" id="btnToFeatures">
+        <span id="ctaFeaturesLabel">Ver características principales</span>
+        <svg class="water-cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14"/>
+          <path d="m13 6 6 6-6 6"/>
+        </svg>
+      </button>
+      <p class="phase-toast" id="phaseToast" role="status" aria-live="polite" hidden></p>
+    </div>
+
+    <!-- Acceso directo a descargas abajo a la derecha -->
+    <button type="button" class="replay-btn skip-download-btn" id="btnSkipToDownload" aria-label="Ir a descargas">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12"/>
+        <path d="m7 10 5 5 5-5"/>
+        <path d="M5 21h14"/>
+      </svg>
+      <span id="skipDownloadLabel">Ir a descargas</span>
+    </button>
+  </main>
+
+  <!-- Escena 2: Baraja 3D y 5 tarjetas minimalistas centradas -->
+  <section class="scene2-overlay" id="scene2" aria-label="Características principales de SuperCord" hidden>
+    <div class="scene2-stage">
+      <div class="cards-deck-grid" id="cardsDeckGrid"></div>
+
+      <nav class="scene2-nav" id="scene2Nav" aria-label="Navegación de escena">
+        <button type="button" class="scene2-back-btn" id="btnBackToIntro">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"/>
+            <path d="m11 18-6-6 6-6"/>
+          </svg>
+          <span id="backToIntroLabel">Volver</span>
+        </button>
+
+        <button type="button" class="water-cta-btn scene2-next-btn" id="btnToMain">
+          <span id="toMainLabel">Ir a SuperCord</span>
+          <svg class="water-cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"/>
+            <path d="m13 6 6 6-6 6"/>
+          </svg>
+        </button>
+      </nav>
+
+      <p class="phase-toast scene2-toast" id="scene2Toast" role="status" aria-live="polite" hidden></p>
+    </div>
+  </section>
+
+  <!-- Escena 3: Pantalla Principal de SuperCord (Icono 3D solo arriba + título + descargas + catálogo + firma Savyn + créditos) -->
+  <section class="scene3-overlay" id="scene3" aria-label="SuperCord — Descarga y catálogo oficial" hidden>
+    <div class="catalog-scroll-header" id="catalogScrollHeader" aria-hidden="true">
+      <h2 class="catalog-scroll-title" id="catalogScrollTitle">Catálogo de plugins</h2>
+    </div>
+    <div class="scene3-inner">
+      <div class="scene3-topbar">
+        <button type="button" class="scene2-back-btn scene3-back-btn" id="btnBackToFeatures">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"/>
+            <path d="m11 18-6-6 6-6"/>
+          </svg>
+          <span id="backToFeaturesLabel">Características</span>
+        </button>
+
+        <button type="button" class="scene3-donate-btn" id="btnOpenDonate">
+          <img src="assets/coin.gif" alt="" width="22" height="22" class="donate-btn-coin" />
+          <span id="donateBtnLabel">Apoyar</span>
+        </button>
+      </div>
+
+      <header class="scene3-hero">
+        <div class="scene3-icon-spacer" id="scene3IconSpacer" aria-hidden="true"></div>
+        <h1 class="sr-only" id="scene3Title">SuperCord</h1>
+        <p class="scene3-tagline" id="scene3Tagline">Las mejoras que Discord necesita para ser perfecto.</p>
+
+        <div class="scene3-downloads">
+          <div class="bubble-cascade-cta" id="bubbleCascadeCta">
+            <a
+              id="primaryDownloadBtn"
+              class="water-cta-btn scene3-primary-dl"
+              href="https://github.com/MVP-Savyn/SuperCord/releases/latest/download/SuperCord-Installer.exe"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="dl-btn-icon" id="primaryDownloadIcon" aria-hidden="true"></span>
+              <span id="primaryDownloadLabel">Descargar para Windows (.exe)</span>
+            </a>
+            <a
+              id="repoGithubBtn"
+              class="scene3-repo-btn"
+              href="https://github.com/MVP-Savyn/SuperCord"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Repositorio de SuperCord en GitHub"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.648.5.5 5.648.5 12c0 5.084 3.292 9.397 7.86 10.919.575.106.785-.25.785-.556 0-.274-.01-1-.015-1.962-3.197.694-3.872-1.541-3.872-1.541-.523-1.328-1.277-1.682-1.277-1.682-1.044-.714.079-.7.079-.7 1.154.081 1.762 1.185 1.762 1.185 1.026 1.758 2.692 1.25 3.348.956.104-.743.402-1.25.731-1.538-2.552-.29-5.236-1.276-5.236-5.68 0-1.255.448-2.281 1.183-3.085-.118-.29-.513-1.46.112-3.044 0 0 .965-.309 3.162 1.178a11.02 11.02 0 0 1 2.88-.387c.977.005 1.962.132 2.88.387 2.195-1.487 3.159-1.178 3.159-1.178.627 1.584.232 2.754.114 3.044.737.804 1.182 1.83 1.182 3.085 0 4.415-2.688 5.387-5.249 5.672.413.356.78 1.057.78 2.13 0 1.538-.014 2.778-.014 3.156 0 .309.208.668.79.555C20.212 21.393 23.5 17.082 23.5 12 23.5 5.648 18.352.5 12 .5Z"/>
+              </svg>
+              <span class="repo-stars-count tabular" id="repoStarsCount" hidden></span>
+            </a>
+            <div class="bubble-sub-tray" id="bubbleSubTray" role="group" aria-label="Otras plataformas"></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="plugin-catalog-dock" id="pluginCatalogDock" aria-label="Catálogo oficial de plugins de SuperCord"></div>
+
+      <footer class="scene3-footer">
+        <div class="savyn-signature" id="savynSignature">
+          <a
+            href="https://github.com/MVP-Savyn"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="savyn-final-avatar"
+            id="savynFinalAvatar"
+            aria-label="Perfil de GitHub de Savyn"
+          >
+            <img
+              src="https://github.com/MVP-Savyn.png?size=160"
+              alt="Avatar de Savyn en GitHub"
+              width="58"
+              height="58"
+            />
+          </a>
+          <div class="savyn-signature-copy">
+            <div class="savyn-signature-head">
+              <strong id="savynAuthorName">Savyn</strong>
+              <span id="savynAuthorHandle">@MVP-Savyn</span>
+            </div>
+            <div class="manifesto-box">
+              <p class="manifesto-ghost" id="savynManifestoGhost" aria-hidden="true"></p>
+              <p class="manifesto-live" id="savynManifestoLive" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="scene3-credits" id="scene3Credits" aria-label="Créditos y tecnologías abiertas">
+          <span class="credits-lead" id="creditsLeadLabel">Construido sobre tecnología abierta</span>
+          <div class="credits-links" id="creditsLinksWrap"></div>
+        </aside>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Modal nativo de vista previa en vídeo silencioso -->
+  <dialog
+    id="discordSimModal"
+    class="discord-sim-dialog"
+    closedby="any"
+    aria-labelledby="simWindowTitle"
+  ></dialog>
+
+  <!-- Modal nativo de instalación universal para Linux (ultra minimalista) -->
+  <dialog
+    id="linuxInstallModal"
+    class="water-modal-dialog linux-minimal-dialog"
+    closedby="any"
+    aria-label="Instalar en Linux"
+  >
+    <div class="water-modal-shell linux-minimal-shell">
+      <div class="linux-minimal-row">
+        <svg class="linux-tux-icon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12.5 2C10.1 2 8.7 3.8 8.7 6.5c0 1.4.2 2.4-.5 3.7-.9 1.6-2.4 3.2-2.6 5.4-.1 1.1.3 2.2 1.1 2.9-.5.5-.9 1.1-.8 1.8.2.9 1.4 1.2 2.7 1.2 1.1 0 2.1-.2 2.8-.6.4.1.8.1 1.2.1s.8 0 1.2-.1c.7.4 1.7.6 2.8.6 1.3 0 2.5-.3 2.7-1.2.1-.7-.3-1.3-.8-1.8.8-.7 1.2-1.8 1.1-2.9-.2-2.2-1.7-3.8-2.6-5.4-.7-1.3-.5-2.3-.5-3.7C16.5 3.8 14.9 2 12.5 2zm-1.4 4.2a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zm2.8 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zM12.5 8c1 0 1.8.4 1.8.9s-.8.9-1.8.9-1.8-.4-1.8-.9.8-.9 1.8-.9zm0 3.2c1.8 0 3.3 1.7 3.3 4.2 0 1.7-.7 3.1-1.8 3.7-.4-.2-.9-.3-1.5-.3s-1.1.1-1.5.3c-1.1-.6-1.8-2-1.8-3.7 0-2.5 1.5-4.2 3.3-4.2z"/>
+        </svg>
+        <div class="linux-cmd-box">
+          <code id="linuxCurlCode">curl -fsSL https://mvp-savyn.github.io/SuperCord/install.sh | bash</code>
+          <span class="copy-wrap">
+            <button
+              type="button"
+              class="linux-copy-btn"
+              id="btnCopyLinuxCmd"
+              command="--copy"
+              commandfor="linuxCurlCode"
+              aria-label="Copiar comando de instalación para Linux"
+            >
+              <svg class="icon-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <svg class="icon-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </button>
+            <span class="copy-tip" id="linuxCopyTip" role="status"></span>
+          </span>
+        </div>
+      </div>
+      <div class="linux-pkg-links">
+        <a
+          href="https://github.com/MVP-Savyn/SuperCord/releases/latest/download/SuperCord-Linux.deb"
+          class="linux-pkg-pill"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"/>
+            <path d="m7 10 5 5 5-5"/>
+            <path d="M5 21h14"/>
+          </svg>
+          <span id="linuxDebLabel">SuperCord-Linux.deb</span>
+        </a>
+        <a
+          href="https://github.com/MVP-Savyn/SuperCord/releases/latest/download/SuperCord-Linux.rpm"
+          class="linux-pkg-pill"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"/>
+            <path d="m7 10 5 5 5-5"/>
+            <path d="M5 21h14"/>
+          </svg>
+          <span id="linuxRpmLabel">SuperCord-Linux.rpm</span>
+        </a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Modal nativo de donaciones (enlaces de HollowDrive) -->
+  <dialog
+    id="donateModal"
+    class="water-modal-dialog donate-dialog"
+    closedby="any"
+    aria-labelledby="donateModalTitle"
+  >
+    <div class="water-modal-shell donate-modal-shell">
+      <button type="button" class="video-modal-close donate-close-btn" id="btnCloseDonateModal" aria-label="Cerrar ventana de donaciones">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <img src="assets/coin.gif" alt="" width="64" height="64" class="donate-modal-coin" />
+      <h2 id="donateModalTitle">¿Me echas una monedilla?</h2>
+      <p class="water-modal-desc donate-modal-desc" id="donateModalDesc"></p>
+      <div class="donate-actions">
+        <a
+          id="donateKofiLink"
+          href="https://ko-fi.com/t0xic4rea"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="donate-action-btn btn-kofi"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.047 3.974-4.047 3.974s-2.8-2.521-4.047-3.974c-1.332-1.556-.838-3.877 1.007-4.432 1.845-.555 3.04 1.137 3.04 1.137s1.195-1.692 3.04-1.137c1.845.555 2.339 2.876 1.007 4.432zm7.14-1.277c-.439 2.327-2.736 2.344-2.736 2.344v-4.688s2.297.017 2.736 2.344z"/>
+          </svg>
+          <span id="donateKofiLabel">Invítame a un café (Ko-fi)</span>
+        </a>
+        <a
+          id="donatePaypalLink"
+          href="https://paypal.me/T0xicArea"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="donate-action-btn btn-paypal"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.784.784 0 0 1 .773-.654h6.586c3.084 0 5.378.694 6.438 2.059.984 1.268 1.168 3.064.551 5.341-1.026 3.782-3.843 5.76-7.857 5.76H8.736a.785.785 0 0 0-.773.654l-.887 4.457z"/>
+          </svg>
+          <span id="donatePaypalLabel">Donar con PayPal</span>
+        </a>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
