@@ -14,7 +14,6 @@
 
 import * as THREE from "three";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
-import { TTFLoader } from "three/addons/loaders/TTFLoader.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { createUnderwaterBackdrop } from "./underwater-bg.js";
 
@@ -480,6 +479,12 @@ function layoutWordGlyphs(font, word, fontSize, trackingEm, curveSegs, bevelSegs
 }
 
 export async function createAquaticStage(canvas) {
+  // Iniciar la descarga de la fuente ligera (5 KB) en paralelo con WebGL/PMREM
+  const fontJsonPromise = fetch("./assets/outfit-bold-3d.json").then((res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status} al cargar outfit-bold-3d.json`);
+    return res.json();
+  });
+
   let tier = detectPerformanceTier();
   let currentDpr = getTargetDpr(tier);
 
@@ -529,31 +534,37 @@ export async function createAquaticStage(canvas) {
   camera.position.set(0, 0, 6.2);
 
   // Post-proceso SMAA (Subpixel Morphological AA) SOLO en Gecko (Firefox / Zen Browser)
-  // 100% independiente de MSAA/ANGLE en Windows y sin coste en Chromium/Safari
+  // Se carga en segundo plano tras el primer fotograma para no retrasar el arranque en Zen/Firefox
   let geckoComposer = null;
   let geckoSmaaPass = null;
-  if (isGecko && tier !== "low") {
-    try {
-      const [
-        { EffectComposer },
-        { RenderPass },
-        { OutputPass },
-        { SMAAPass }
-      ] = await Promise.all([
-        import("three/addons/postprocessing/EffectComposer.js"),
-        import("three/addons/postprocessing/RenderPass.js"),
-        import("three/addons/postprocessing/OutputPass.js"),
-        import("three/addons/postprocessing/SMAAPass.js")
-      ]);
-      geckoComposer = new EffectComposer(renderer);
-      geckoComposer.addPass(new RenderPass(scene, camera));
-      geckoComposer.addPass(new OutputPass());
-      geckoSmaaPass = new SMAAPass(1, 1);
-      geckoComposer.addPass(geckoSmaaPass);
-    } catch {
-      geckoComposer = null;
-      geckoSmaaPass = null;
-    }
+  let geckoAaScheduled = false;
+  function scheduleGeckoAa() {
+    if (!isGecko || tier === "low" || geckoAaScheduled) return;
+    geckoAaScheduled = true;
+    Promise.all([
+      import("three/addons/postprocessing/EffectComposer.js"),
+      import("three/addons/postprocessing/RenderPass.js"),
+      import("three/addons/postprocessing/OutputPass.js"),
+      import("three/addons/postprocessing/SMAAPass.js")
+    ])
+      .then(([{ EffectComposer }, { RenderPass }, { OutputPass }, { SMAAPass }]) => {
+        if (!state.running) return;
+        const w = Math.max(1, Math.round(canvas.clientWidth || window.innerWidth));
+        const h = Math.max(1, Math.round(canvas.clientHeight || window.innerHeight));
+        const composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new OutputPass());
+        const smaaPass = new SMAAPass(1, 1);
+        composer.addPass(smaaPass);
+        composer.setPixelRatio(currentDpr);
+        composer.setSize(w, h);
+        geckoComposer = composer;
+        geckoSmaaPass = smaaPass;
+      })
+      .catch(() => {
+        geckoComposer = null;
+        geckoSmaaPass = null;
+      });
   }
 
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -578,118 +589,127 @@ export async function createAquaticStage(canvas) {
   scene.add(mouseSpecLight);
 
   // =========================================================================
-  // 2. ICONO 3D DE DISCORD (BLURPLE SÓLIDO -> AGUA MARINA OXIGENADA)
+  // 2. ICONO 3D DE DISCORD (CONSTRUCCIÓN DIFERIDA TRAS EL FRAME 1)
   // =========================================================================
   const discordCurveSegs = tier === "low" ? 18 : 32;
   const discordBevelSegs = tier === "low" ? 3 : 5;
-  const discordGeom = buildDiscordGeometry(2.12, discordCurveSegs, discordBevelSegs);
 
   const discordGroup = new THREE.Group();
   discordGroup.position.set(0, state.discordY, 0.05);
+  discordGroup.visible = false;
   scene.add(discordGroup);
 
   const discordSolidUniforms = {
     uFillProgress: { value: 0.0 },
     uWaterTime: { value: 0.0 }
   };
-  const discordSolidMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x5865f2),
-    roughness: 0.34,
-    metalness: 0.04,
-    envMapIntensity: 0.55,
-    transparent: true,
-    opacity: 1.0,
-    depthWrite: true
-  });
-  discordSolidMat.customProgramCacheKey = () => "supercord-discord-solid-clip-v7";
-  discordSolidMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uFillProgress = discordSolidUniforms.uFillProgress;
-    shader.uniforms.uWaterTime = discordSolidUniforms.uWaterTime;
+  let discordBuilt = false;
+  let discordSolidMat = null;
+  let discordSolidMesh = null;
+  let discordWaterMat = null;
+  let discordWaterMesh = null;
 
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        varying vec3 vSolidLocalPos;
-        `
-      )
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        vSolidLocalPos = position;
-        `
-      );
+  function ensureDiscordBuilt() {
+    if (discordBuilt) return;
+    discordBuilt = true;
+    const discordGeom = buildDiscordGeometry(2.12, discordCurveSegs, discordBevelSegs);
 
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        varying vec3 vSolidLocalPos;
-        uniform float uFillProgress;
-        uniform float uWaterTime;
-        ${FILL_FRONT_GLSL}
-        `
-      )
-      .replace(
-        "#include <dithering_fragment>",
-        `
-        if (uFillProgress > 0.001) {
-          float _sDistInlet;
-          float _sFrontR = computeDiscordFillFront(vSolidLocalPos.xy, uWaterTime, uFillProgress, _sDistInlet);
-          float _sSigned = _sDistInlet - _sFrontR;
-          if (_sSigned < -0.022) discard;
-          float _edgeAlpha = smoothstep(-0.022, 0.022, _sSigned);
-          float _wetLip = smoothstep(0.055, 0.0, abs(_sSigned)) * sin(clamp(uFillProgress, 0.0, 1.0) * 3.14159265);
-          gl_FragColor.rgb += vec3(0.55, 0.90, 1.0) * _wetLip * 0.42;
-          gl_FragColor.a *= _edgeAlpha;
-        }
-        #include <dithering_fragment>
-        `
-      );
-  };
-  const discordSolidMesh = new THREE.Mesh(discordGeom, discordSolidMat);
-  discordSolidMesh.renderOrder = 2;
-  discordGroup.add(discordSolidMesh);
+    discordSolidMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0x5865f2),
+      roughness: 0.34,
+      metalness: 0.04,
+      envMapIntensity: 0.55,
+      transparent: true,
+      opacity: 1.0,
+      depthWrite: true
+    });
+    discordSolidMat.customProgramCacheKey = () => "supercord-discord-solid-clip-v7";
+    discordSolidMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uFillProgress = discordSolidUniforms.uFillProgress;
+      shader.uniforms.uWaterTime = discordSolidUniforms.uWaterTime;
 
-  const discordWaterMat = createWaterMaterial(
-    {
-      color: new THREE.Color(0xdcf4ff),
-      transmission: 0.90,
-      ior: 1.345,
-      thickness: 1.1,
-      roughness: 0.055,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.042,
-      attenuationColor: new THREE.Color(0x38bdf8),
-      attenuationDistance: 2.9,
-      envMapIntensity: 1.28,
-      waveFreq: 3.1,
-      xyWobble: 0.012,
-      rippleStrength: 0.145,
-      presence: 1.32,
-      oxygen: 1.0,
-      initialFill: 0.0
-    },
-    "supercord-discord-sea-water-v9"
-  );
-  const discordWaterMesh = new THREE.Mesh(discordGeom, discordWaterMat);
-  discordWaterMesh.renderOrder = 1;
-  discordGroup.add(discordWaterMesh);
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vSolidLocalPos;
+          `
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          vSolidLocalPos = position;
+          `
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vSolidLocalPos;
+          uniform float uFillProgress;
+          uniform float uWaterTime;
+          ${FILL_FRONT_GLSL}
+          `
+        )
+        .replace(
+          "#include <dithering_fragment>",
+          `
+          if (uFillProgress > 0.001) {
+            float _sDistInlet;
+            float _sFrontR = computeDiscordFillFront(vSolidLocalPos.xy, uWaterTime, uFillProgress, _sDistInlet);
+            float _sSigned = _sDistInlet - _sFrontR;
+            if (_sSigned < -0.022) discard;
+            float _edgeAlpha = smoothstep(-0.022, 0.022, _sSigned);
+            float _wetLip = smoothstep(0.055, 0.0, abs(_sSigned)) * sin(clamp(uFillProgress, 0.0, 1.0) * 3.14159265);
+            gl_FragColor.rgb += vec3(0.55, 0.90, 1.0) * _wetLip * 0.42;
+            gl_FragColor.a *= _edgeAlpha;
+          }
+          #include <dithering_fragment>
+          `
+        );
+    };
+    discordSolidMesh = new THREE.Mesh(discordGeom, discordSolidMat);
+    discordSolidMesh.renderOrder = 2;
+    discordGroup.add(discordSolidMesh);
+
+    discordWaterMat = createWaterMaterial(
+      {
+        color: new THREE.Color(0xdcf4ff),
+        transmission: 0.90,
+        ior: 1.345,
+        thickness: 1.1,
+        roughness: 0.055,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.042,
+        attenuationColor: new THREE.Color(0x38bdf8),
+        attenuationDistance: 2.9,
+        envMapIntensity: 1.28,
+        waveFreq: 3.1,
+        xyWobble: 0.012,
+        rippleStrength: 0.145,
+        presence: 1.32,
+        oxygen: 1.0,
+        initialFill: 0.0
+      },
+      "supercord-discord-sea-water-v9"
+    );
+    discordWaterMesh = new THREE.Mesh(discordGeom, discordWaterMat);
+    discordWaterMesh.renderOrder = 1;
+    discordGroup.add(discordWaterMesh);
+  }
 
   // =========================================================================
-  // 3. LETRA "S" Y LETRAS 3D DE AGUA (1 SOLO MATERIAL COMPARTIDO -> 2 SHADERS TOTAL)
+  // 3. LETRA "S" Y "Savyn" DE INICIO ("uperCord" DIFERIDO TRAS FRAME 1)
   // =========================================================================
-  const fontUrl = "./assets/Outfit-Bold.ttf";
-  const ttfLoader = new TTFLoader();
   const fontLoader = new FontLoader();
-  const fontJson = await ttfLoader.loadAsync(fontUrl);
+  const fontJson = await fontJsonPromise;
   const font = fontLoader.parse(fontJson);
 
   const glyphCurveSegs = tier === "low" ? 7 : 12;
   const glyphBevelSegs = tier === "low" ? 2 : 3;
   const FONT_SIZE = 0.41;
   const savynLayout = layoutWordGlyphs(font, "Savyn", FONT_SIZE, -0.012, glyphCurveSegs, glyphBevelSegs);
-  const supercordLayout = layoutWordGlyphs(font, "SuperCord", FONT_SIZE, -0.015, glyphCurveSegs, glyphBevelSegs);
 
   const wordGroup = new THREE.Group();
   wordGroup.position.set(0, state.wordY, 0.25);
@@ -739,25 +759,37 @@ export async function createAquaticStage(canvas) {
     savynMeshes.push(mesh);
   }
 
+  const sSavynX = savynLayout[0].targetX;
+  let sSupercordX = -1.04;
+  const sRelY = sBaseY - textBaselineY;
+
+  let supercordBuilt = false;
   const supercordMeshes = [];
-  for (let i = 1; i < supercordLayout.length; i++) {
-    const info = supercordLayout[i];
-    const mesh = new THREE.Mesh(info.geom, letterWaterMat);
-    mesh.visible = false;
-    mesh.userData = {
-      targetX: info.targetX,
-      targetY: info.centerOffsetY - textBaselineY,
-      prevP: 0,
-      arcSign: i % 2 === 0 ? 1 : -1,
-      phase: i * 0.72
-    };
-    wordGroup.add(mesh);
-    supercordMeshes.push(mesh);
+  function ensureSupercordBuilt() {
+    if (supercordBuilt) return;
+    supercordBuilt = true;
+    const supercordLayout = layoutWordGlyphs(font, "SuperCord", FONT_SIZE, -0.015, glyphCurveSegs, glyphBevelSegs);
+    sSupercordX = supercordLayout[0].targetX;
+    for (let i = 1; i < supercordLayout.length; i++) {
+      const info = supercordLayout[i];
+      const mesh = new THREE.Mesh(info.geom, letterWaterMat);
+      mesh.visible = false;
+      mesh.userData = {
+        targetX: info.targetX,
+        targetY: info.centerOffsetY - textBaselineY,
+        prevP: 0,
+        arcSign: i % 2 === 0 ? 1 : -1,
+        phase: i * 0.72
+      };
+      wordGroup.add(mesh);
+      supercordMeshes.push(mesh);
+    }
   }
 
-  const sSavynX = savynLayout[0].targetX;
-  const sSupercordX = supercordLayout[0].targetX;
-  const sRelY = sBaseY - textBaselineY;
+  function ensureDeferredReady() {
+    ensureSupercordBuilt();
+    ensureDiscordBuilt();
+  }
 
   // =========================================================================
   // 3B. PARTÍCULAS DORADAS CENTELLEANTES SOBRE "SuperCord" (1 DRAW CALL)
@@ -1208,6 +1240,10 @@ export async function createAquaticStage(canvas) {
     mouseSpecLight.position.x = pointer.x * 2.4;
     mouseSpecLight.position.y = 0.75 + pointer.y * 1.7;
 
+    if (state.sShiftProgress > 0.001 || state.supercordProgress[0] > 0.001) {
+      ensureSupercordBuilt();
+    }
+
     let sLocalX = 0;
     if (state.sShiftProgress < 0) {
       sLocalX = THREE.MathUtils.lerp(0, sSavynX, -state.sShiftProgress);
@@ -1264,48 +1300,53 @@ export async function createAquaticStage(canvas) {
     const dr = state.discordReveal;
     const wm = THREE.MathUtils.clamp(state.discordWaterMorph, 0, 1);
     const showDiscord = dr > 0.015 && scrollVis > 0.02;
-    discordGroup.visible = showDiscord;
+    if (showDiscord) {
+      ensureDiscordBuilt();
+    }
+    discordGroup.visible = showDiscord && discordBuilt;
 
-    const bobD = Math.sin(elapsed * 1.05) * 0.018;
-    discordGroup.position.y = state.discordY + bobD;
-    const dScale = Math.max(
-      0.01,
-      dr * state.discordFitScale * state.discordCustomScale * scrollVis * (1 + Math.sin(wm * Math.PI) * 0.055)
-    );
-    const breathX = 1 + Math.sin(elapsed * 2.0) * 0.006 * wm;
-    const breathY = 1 - Math.sin(elapsed * 2.0) * 0.006 * wm;
-    discordGroup.scale.set(dScale * breathX, dScale * breathY, dScale);
-    discordGroup.rotation.y = (1 - dr) * -0.5 + Math.sin(elapsed * 0.65) * 0.045 + pointer.x * 0.10;
-    discordGroup.rotation.x = Math.cos(elapsed * 0.72) * 0.020 - pointer.y * 0.075;
+    if (discordBuilt) {
+      const bobD = Math.sin(elapsed * 1.05) * 0.018;
+      discordGroup.position.y = state.discordY + bobD;
+      const dScale = Math.max(
+        0.01,
+        dr * state.discordFitScale * state.discordCustomScale * scrollVis * (1 + Math.sin(wm * Math.PI) * 0.055)
+      );
+      const breathX = 1 + Math.sin(elapsed * 2.0) * 0.006 * wm;
+      const breathY = 1 - Math.sin(elapsed * 2.0) * 0.006 * wm;
+      discordGroup.scale.set(dScale * breathX, dScale * breathY, dScale);
+      discordGroup.rotation.y = (1 - dr) * -0.5 + Math.sin(elapsed * 0.65) * 0.045 + pointer.x * 0.10;
+      discordGroup.rotation.x = Math.cos(elapsed * 0.72) * 0.020 - pointer.y * 0.075;
 
-    // Recorte ondulante desde la esquina superior derecha (sin desvanecer ni cambiar color del Blurple)
-    discordSolidMesh.visible = showDiscord && wm < 0.998;
-    discordSolidMat.opacity = 1.0;
-    discordSolidMat.depthWrite = true;
-    discordSolidUniforms.uFillProgress.value = wm;
-    discordSolidUniforms.uWaterTime.value = elapsed;
+      // Recorte ondulante desde la esquina superior derecha (sin desvanecer ni cambiar color del Blurple)
+      discordSolidMesh.visible = showDiscord && wm < 0.998;
+      discordSolidMat.opacity = 1.0;
+      discordSolidMat.depthWrite = true;
+      discordSolidUniforms.uFillProgress.value = wm;
+      discordSolidUniforms.uWaterTime.value = elapsed;
 
-    discordWaterMesh.visible = showDiscord && wm > 0.002;
-    discordWaterMesh.scale.setScalar(1.0);
-    discordWaterMat.userData.waterUniforms.uTime.value = elapsed;
-    discordWaterMat.userData.waterUniforms.uFluidity.value = 1.0;
-    discordWaterMat.userData.waterUniforms.uSlosh.value = state.discordSlosh;
-    discordWaterMat.userData.waterUniforms.uFillProgress.value = wm;
+      discordWaterMesh.visible = showDiscord && wm > 0.002;
+      discordWaterMesh.scale.setScalar(1.0);
+      discordWaterMat.userData.waterUniforms.uTime.value = elapsed;
+      discordWaterMat.userData.waterUniforms.uFluidity.value = 1.0;
+      discordWaterMat.userData.waterUniforms.uSlosh.value = state.discordSlosh;
+      discordWaterMat.userData.waterUniforms.uFillProgress.value = wm;
 
-    // Salpicadura continua a lo largo del frente ondulante mientras se rellena el icono
-    if (showDiscord && wm > 0.03 && wm < 0.95) {
-      const nowMs = performance.now();
-      if (nowMs - lastFrontEmitMs >= 72) {
-        lastFrontEmitMs = nowMs;
-        const fit = state.discordFitScale;
-        const cx = THREE.MathUtils.lerp(0.74, -0.66, wm) * fit;
-        const cy = state.discordY + bobD + THREE.MathUtils.lerp(0.52, -0.46, wm) * fit;
-        const emitCount = 2 + (Math.random() < 0.5 ? 1 : 0);
-        for (let k = 0; k < emitCount; k++) {
-          const scatter = (Math.random() - 0.5) * 0.85 * fit;
-          const ox = cx - 0.68 * scatter;
-          const oy = cy + 0.73 * scatter;
-          spawnSplash(ox, oy, 0.20, 1, 1.35, 1.15);
+      // Salpicadura continua a lo largo del frente ondulante mientras se rellena el icono
+      if (showDiscord && wm > 0.03 && wm < 0.95) {
+        const nowMs = performance.now();
+        if (nowMs - lastFrontEmitMs >= 72) {
+          lastFrontEmitMs = nowMs;
+          const fit = state.discordFitScale;
+          const cx = THREE.MathUtils.lerp(0.74, -0.66, wm) * fit;
+          const cy = state.discordY + bobD + THREE.MathUtils.lerp(0.52, -0.46, wm) * fit;
+          const emitCount = 2 + (Math.random() < 0.5 ? 1 : 0);
+          for (let k = 0; k < emitCount; k++) {
+            const scatter = (Math.random() - 0.5) * 0.85 * fit;
+            const ox = cx - 0.68 * scatter;
+            const oy = cy + 0.73 * scatter;
+            spawnSplash(ox, oy, 0.20, 1, 1.35, 1.15);
+          }
         }
       }
     }
@@ -1401,9 +1442,13 @@ export async function createAquaticStage(canvas) {
     }
   }
 
+  let deferredTimer1 = 0;
+  let deferredTimer2 = 0;
+
   return {
     state,
     spawnSplash,
+    ensureDeferredReady,
     start() {
       if (state.running) return;
       state.running = true;
@@ -1412,13 +1457,27 @@ export async function createAquaticStage(canvas) {
       clock.start();
       lastElapsed = 0;
       if (!pausedByVisibility) tick();
+      if (!supercordBuilt) {
+        deferredTimer1 = setTimeout(() => {
+          if (state.running) ensureSupercordBuilt();
+        }, 16);
+      }
+      if (!discordBuilt) {
+        deferredTimer2 = setTimeout(() => {
+          if (state.running) ensureDiscordBuilt();
+        }, 48);
+      }
+      scheduleGeckoAa();
     },
     renderStatic() {
+      ensureDeferredReady();
       resize();
       renderOnce(1.8, 0.016);
     },
     stop() {
       state.running = false;
+      if (deferredTimer1) clearTimeout(deferredTimer1);
+      if (deferredTimer2) clearTimeout(deferredTimer2);
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;

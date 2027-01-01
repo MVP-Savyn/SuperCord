@@ -25,7 +25,7 @@
 html,
 body {
   height: 100%;
-  background-color: var(--ocean-abyss);
+  background: radial-gradient(circle at 50% 20%, #0a427d 0%, #041d3d 55%, #020c1b 100%);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -1040,10 +1040,10 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   max-width: 1120px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 64px 28px 22px;
+  padding: 72px 28px 22px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: 18px;
   position: relative;
 }
@@ -1184,6 +1184,27 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   font-size: 0.84rem;
 }
 
+/* Botón centrado arriba para ir a la pantalla dedicada del catálogo */
+.scene3-catalog-top-btn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #e0f2fe;
+  border-color: rgba(147, 211, 255, 0.36);
+  background: rgba(8, 34, 66, 0.72);
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.scene3-catalog-top-btn:hover {
+  transform: translate(-50%, -1px);
+  border-color: rgba(210, 244, 255, 0.74);
+  background: rgba(14, 48, 88, 0.84);
+}
+
 .scene3-donate-btn {
   display: inline-flex;
   align-items: center;
@@ -1215,35 +1236,7 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   display: block;
 }
 
-/* Cabecera flotante que aparece al bajar cuando el catálogo supera 3 plugins */
-.catalog-scroll-header {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translate(-50%, calc((1 - var(--catalog-scroll, 0)) * -14px));
-  opacity: var(--catalog-scroll, 0);
-  pointer-events: none;
-  z-index: 12;
-  padding: 7px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(147, 211, 255, 0.28);
-  background: rgba(5, 22, 46, 0.76);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 10px 26px rgba(1, 8, 20, 0.45);
-  transition: opacity 0.14s linear, transform 0.14s linear;
-}
-
-.catalog-scroll-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 0.94rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: #f0f9ff;
-  white-space: nowrap;
-}
-
-/* Hero superior centrado con espacio reservado para el icono 3D + letras doradas SuperCord */
+/* Hero centrado verticalmente en medio de la pantalla */
 .scene3-hero {
   display: flex;
   flex-direction: column;
@@ -1252,18 +1245,13 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   gap: 10px;
   width: 100%;
   margin-top: auto;
+  margin-bottom: auto;
   position: relative;
   z-index: 4;
-  opacity: calc(1 - var(--catalog-scroll, 0));
-  transform: translateY(calc(var(--catalog-scroll, 0) * -22px));
-}
-
-.scene3-overlay.is-scrolled-catalog .scene3-hero {
-  pointer-events: none;
 }
 
 .scene3-icon-spacer {
-  height: clamp(190px, 27dvh, 270px);
+  height: clamp(200px, 30dvh, 290px);
   width: 100%;
   pointer-events: none;
   flex-shrink: 0;
@@ -1281,8 +1269,8 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: 4px;
-  margin-bottom: 86px;
+  margin-top: 6px;
+  margin-bottom: 74px;
 }
 
 .bubble-cascade-cta {
@@ -1513,106 +1501,96 @@ dialog.discord-sim-dialog[data-accent="purple"] .video-placeholder-sub {
   }
 }
 
-/* Botón y modal del catálogo solo para móvil */
-.mobile-catalog-trigger-wrap {
-  display: none;
-  justify-content: center;
-  width: 100%;
+/* Escena 4 — Pantalla dedicada del catálogo oficial de plugins */
+.scene4-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(125, 211, 252, 0.32) transparent;
 }
 
-.mobile-catalog-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 11px 22px;
+.scene4-overlay::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scene4-overlay::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scene4-overlay::-webkit-scrollbar-thumb {
+  background-color: rgba(125, 211, 252, 0.3);
   border-radius: 999px;
-  border: 1px solid rgba(147, 211, 255, 0.36);
-  background: rgba(8, 30, 58, 0.66);
-  backdrop-filter: blur(10px);
-  color: #e0f2fe;
-  font-family: var(--font-sans);
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow:
-    0 12px 26px rgba(1, 8, 22, 0.42),
-    inset 0 1px 0 rgba(214, 240, 255, 0.28);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.mobile-catalog-btn:hover {
-  border-color: rgba(214, 242, 255, 0.72);
-  background: rgba(14, 48, 88, 0.8);
-}
-
-.mobile-catalog-dialog {
-  width: min(94vw, 480px);
-  max-height: 82dvh;
-}
-
-.mobile-catalog-shell {
-  padding: 18px 16px 20px;
-  gap: 14px;
-  max-height: 82dvh;
+.scene4-inner {
+  width: 100%;
+  max-width: 1120px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 24px 28px 44px;
   display: flex;
   flex-direction: column;
+  gap: 32px;
 }
 
-.mobile-catalog-head {
+.scene4-topbar {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 88px;
 }
 
-.mobile-catalog-title {
+.scene4-back-btn {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  padding: 8px 16px;
+  font-size: 0.84rem;
+}
+
+.scene4-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.scene4-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.08rem;
+  font-size: clamp(1.38rem, 2.4vw, 1.85rem);
   font-weight: 700;
-  color: #f0f9ff;
+  letter-spacing: -0.02em;
+  color: #f4f9ff;
+  text-shadow: 0 3px 14px rgba(1, 8, 22, 0.65);
 }
 
-.mobile-catalog-body {
-  overflow-y: auto;
-  padding-right: 2px;
+.scene4-subtitle {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: rgba(186, 226, 254, 0.84);
 }
 
-.mobile-catalog-body .catalog-strip {
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-/* Centro — Tira horizontal del catálogo oficial auto-actualizable */
 .plugin-catalog-dock {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-bottom: auto;
-}
-
-.catalog-label {
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgba(184, 224, 252, 0.8);
-  text-align: center;
+  gap: 14px;
 }
 
 .catalog-strip {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-/* Si hay más de 3 plugins, asoman abajo con degradado de opacidad hasta que el usuario hace scroll */
-.scene3-overlay.has-catalog-overflow:not(.is-scrolled-catalog) .catalog-strip {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.08) 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.08) 100%);
+  gap: 16px;
 }
 
 .catalog-card {
@@ -2229,7 +2207,7 @@ dialog.water-modal-dialog a:focus-visible {
     right: 26px;
   }
   .scene3-inner {
-    padding: 54px 26px 14px;
+    padding: 58px 26px 14px;
     gap: 10px;
   }
   .scene3-topbar {
@@ -2239,16 +2217,16 @@ dialog.water-modal-dialog a:focus-visible {
     padding-right: 84px;
   }
   .scene3-icon-spacer {
-    height: 156px;
+    height: 184px;
   }
   .scene3-hero {
     gap: 6px;
   }
   .scene3-downloads {
-    margin-bottom: 76px;
+    margin-bottom: 74px;
   }
   .catalog-card {
-    padding: 11px 14px;
+    padding: 12px 14px;
     gap: 7px;
   }
   .scene3-footer {
@@ -2256,10 +2234,13 @@ dialog.water-modal-dialog a:focus-visible {
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .catalog-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+@media (max-width: 820px) {
   .scene3-footer {
     flex-direction: column;
     align-items: flex-start;
@@ -2274,34 +2255,52 @@ dialog.water-modal-dialog a:focus-visible {
   }
 }
 
+@media (max-width: 760px) {
+  .scene3-inner {
+    padding: 16px 18px 24px;
+    gap: 16px;
+  }
+  .scene3-topbar {
+    position: static;
+    width: 100%;
+    padding-right: 58px;
+    flex-wrap: wrap;
+    row-gap: 10px;
+    column-gap: 8px;
+  }
+  .scene3-catalog-top-btn {
+    position: static;
+    transform: translateX(29px);
+    order: 3;
+    flex-basis: auto;
+    margin: 0 auto;
+    padding-right: 18px;
+  }
+  .scene3-catalog-top-btn:hover {
+    transform: translate(29px, -1px);
+  }
+  .scene3-topbar::after {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+    height: 0;
+  }
+}
+
 @media (max-width: 680px) {
   .lang-switcher {
     top: 16px;
     right: 18px;
   }
-  .scene3-inner {
-    padding: 16px 18px 28px;
-    justify-content: space-between;
-    gap: 20px;
-  }
-  .catalog-scroll-header {
-    display: none;
-  }
   .scene3-hero {
-    margin-top: 0;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-  .scene3-topbar {
-    position: static;
-    width: 100%;
-    padding-right: 64px;
+    margin-top: auto;
+    margin-bottom: auto;
   }
   .scene3-icon-spacer {
     height: 196px;
   }
   .scene3-downloads {
-    margin-bottom: 78px;
+    margin-bottom: 76px;
   }
   .bubble-cascade-cta {
     transform: translateX(-22px);
@@ -2317,12 +2316,23 @@ dialog.water-modal-dialog a:focus-visible {
     min-width: 40px;
     padding: 0 10px;
   }
-  .mobile-catalog-trigger-wrap {
-    display: flex;
+  .scene4-inner {
+    padding: 18px 18px 36px;
+    gap: 22px;
   }
-  .plugin-catalog-dock {
-    display: none;
-    margin-bottom: 0;
+  .scene4-topbar {
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    gap: 16px;
+  }
+  .scene4-back-btn {
+    position: static;
+    align-self: flex-start;
+  }
+  .catalog-strip {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
   .savyn-final-avatar {
     width: 50px;

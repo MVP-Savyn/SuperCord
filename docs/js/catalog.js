@@ -184,11 +184,6 @@ function writeCache(items) {
   } catch {}
 }
 
-function syncMobileCatalogMirror(html) {
-  const mobileBody = document.getElementById("mobileCatalogBody");
-  if (mobileBody) mobileBody.innerHTML = html;
-}
-
 function renderLoading(containerEl, scene3Copy) {
   const skeletonCard = `
     <div class="catalog-card is-skeleton" aria-hidden="true">
@@ -199,19 +194,13 @@ function renderLoading(containerEl, scene3Copy) {
       <span class="catalog-skeleton-line body"></span>
       <span class="catalog-skeleton-line body short"></span>
     </div>`;
-  const stripHtml = `<div class="catalog-strip">${skeletonCard}${skeletonCard}${skeletonCard}</div>`;
-  containerEl.innerHTML = `
-    <p class="catalog-label">${escapeHtml(scene3Copy.catalogLoading)}</p>
-    ${stripHtml}`;
-  syncMobileCatalogMirror(stripHtml);
+  containerEl.innerHTML = `<div class="catalog-strip">${skeletonCard}${skeletonCard}${skeletonCard}</div>`;
+  containerEl.setAttribute("aria-busy", "true");
 }
 
 function renderEmpty(containerEl, scene3Copy) {
-  const emptyHtml = `<p class="catalog-empty">${escapeHtml(scene3Copy.catalogEmpty)}</p>`;
-  containerEl.innerHTML = `
-    <p class="catalog-label">${escapeHtml(scene3Copy.catalogLabel)}</p>
-    ${emptyHtml}`;
-  syncMobileCatalogMirror(emptyHtml);
+  containerEl.removeAttribute("aria-busy");
+  containerEl.innerHTML = `<p class="catalog-empty">${escapeHtml(scene3Copy.catalogEmpty)}</p>`;
 }
 
 function renderCatalog(containerEl, items, scene3Copy, lang = getActiveLang()) {
@@ -252,19 +241,8 @@ function renderCatalog(containerEl, items, scene3Copy, lang = getActiveLang()) {
     })
     .join("");
 
-  const stripHtml = `<div class="catalog-strip">${cardsHtml}</div>`;
-  containerEl.innerHTML = `
-    <p class="catalog-label">${escapeHtml(scene3Copy.catalogLabel)}</p>
-    ${stripHtml}`;
-  syncMobileCatalogMirror(stripHtml);
-
-  const scene3El = containerEl.closest("#scene3");
-  if (scene3El) {
-    scene3El.classList.toggle("has-catalog-overflow", items.length > 3);
-  }
-  window.dispatchEvent(
-    new CustomEvent("supercord:catalog-rendered", { detail: { count: items.length } })
-  );
+  containerEl.removeAttribute("aria-busy");
+  containerEl.innerHTML = `<div class="catalog-strip">${cardsHtml}</div>`;
 }
 
 async function fetchJsonItems(url, headers = {}) {

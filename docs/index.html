@@ -23,9 +23,18 @@
   <link rel="image_src" href="https://mvp-savyn.github.io/SuperCord/assets/og-preview.jpg" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://avatars.githubusercontent.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+
+  <link rel="preload" href="assets/outfit-bold-3d.json" as="fetch" crossorigin />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/gsap@3.12.5/+esm" />
+  <link rel="modulepreload" href="js/app.js" />
+  <link rel="modulepreload" href="js/intro3d.js" />
 
   <script type="importmap">
   {
@@ -67,6 +76,8 @@
           alt="Avatar de Savyn en GitHub"
           width="74"
           height="74"
+          fetchpriority="high"
+          decoding="async"
         />
       </div>
       <span class="savyn-de-label" id="savynDeLabel">creador:</span>
@@ -122,11 +133,8 @@
     </div>
   </section>
 
-  <!-- Escena 3: Pantalla Principal de SuperCord (Icono 3D solo arriba + título + descargas + catálogo + firma Savyn + créditos) -->
-  <section class="scene3-overlay" id="scene3" aria-label="SuperCord — Descarga y catálogo oficial" hidden>
-    <div class="catalog-scroll-header" id="catalogScrollHeader" aria-hidden="true">
-      <h2 class="catalog-scroll-title" id="catalogScrollTitle">Catálogo de plugins</h2>
-    </div>
+  <!-- Escena 3: Pantalla Principal de SuperCord (Botón catálogo arriba al centro + icono 3D y descargas centrados + firma Savyn + créditos) -->
+  <section class="scene3-overlay" id="scene3" aria-label="SuperCord — Descarga oficial" hidden>
     <div class="scene3-inner">
       <div class="scene3-topbar">
         <button type="button" class="scene2-back-btn scene3-back-btn" id="btnBackToFeatures">
@@ -137,8 +145,18 @@
           <span id="backToFeaturesLabel">Características</span>
         </button>
 
+        <button type="button" class="scene2-back-btn scene3-catalog-top-btn" id="btnToCatalog">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span id="toCatalogTopLabel">Catálogo de plugins</span>
+        </button>
+
         <button type="button" class="scene3-donate-btn" id="btnOpenDonate">
-          <img src="assets/coin.gif" alt="" width="22" height="22" class="donate-btn-coin" />
+          <img src="assets/coin.gif" alt="" width="22" height="22" class="donate-btn-coin" loading="lazy" decoding="async" />
           <span id="donateBtnLabel">Apoyar</span>
         </button>
       </div>
@@ -178,20 +196,6 @@
         </div>
       </header>
 
-      <div class="mobile-catalog-trigger-wrap">
-        <button type="button" class="mobile-catalog-btn" id="btnOpenMobileCatalog">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
-            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
-            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
-            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
-          </svg>
-          <span id="mobileCatalogBtnLabel">Ver catálogo de plugins</span>
-        </button>
-      </div>
-
-      <div class="plugin-catalog-dock" id="pluginCatalogDock" aria-label="Catálogo oficial de plugins de SuperCord"></div>
-
       <footer class="scene3-footer">
         <div class="savyn-signature" id="savynSignature">
           <a
@@ -207,6 +211,8 @@
               alt="Avatar de Savyn en GitHub"
               width="58"
               height="58"
+              loading="lazy"
+              decoding="async"
             />
           </a>
           <div class="savyn-signature-copy">
@@ -230,25 +236,25 @@
     </div>
   </section>
 
-  <!-- Modal nativo del catálogo de plugins para móvil -->
-  <dialog
-    id="mobileCatalogModal"
-    class="water-modal-dialog mobile-catalog-dialog"
-    closedby="any"
-    aria-labelledby="mobileCatalogModalTitle"
-  >
-    <div class="water-modal-shell mobile-catalog-shell">
-      <div class="mobile-catalog-head">
-        <h2 class="mobile-catalog-title" id="mobileCatalogModalTitle">Catálogo de plugins</h2>
-        <button type="button" class="video-modal-close" id="btnCloseMobileCatalog" aria-label="Cerrar catálogo">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12"/>
+  <!-- Escena 4: Pantalla dedicada del catálogo oficial de plugins -->
+  <section class="scene4-overlay" id="scene4" aria-label="Catálogo oficial de plugins de SuperCord" hidden>
+    <div class="scene4-inner">
+      <header class="scene4-topbar">
+        <button type="button" class="scene2-back-btn scene4-back-btn" id="btnBackFromCatalog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"/>
+            <path d="m11 18-6-6 6-6"/>
           </svg>
+          <span id="backFromCatalogLabel">Volver</span>
         </button>
-      </div>
-      <div class="mobile-catalog-body" id="mobileCatalogBody"></div>
+        <div class="scene4-heading">
+          <h2 class="scene4-title" id="scene4CatalogTitle">Catálogo de plugins</h2>
+          <p class="scene4-subtitle" id="scene4CatalogSubtitle">Plugins oficiales · Auto-actualizable desde GitHub</p>
+        </div>
+      </header>
+      <div class="plugin-catalog-dock" id="pluginCatalogDock" aria-label="Catálogo oficial de plugins de SuperCord"></div>
     </div>
-  </dialog>
+  </section>
 
   <!-- Modal nativo de vista previa en vídeo silencioso -->
   <dialog
@@ -337,7 +343,7 @@
           <path d="M18 6 6 18M6 6l12 12"/>
         </svg>
       </button>
-      <img src="assets/coin.gif" alt="" width="64" height="64" class="donate-modal-coin" />
+      <img src="assets/coin.gif" alt="" width="64" height="64" class="donate-modal-coin" loading="lazy" decoding="async" />
       <h2 id="donateModalTitle">¿Me echas una monedilla?</h2>
       <p class="water-modal-desc donate-modal-desc" id="donateModalDesc"></p>
       <div class="donate-actions">

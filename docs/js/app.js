@@ -29,8 +29,10 @@ const FLAG_SVGS = {
   fr: `<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="8" height="16" fill="#0055a4"/><rect x="8" width="8" height="16" fill="#ffffff"/><rect x="16" width="8" height="16" fill="#ef4135"/></svg>`
 };
 
-document.addEventListener("DOMContentLoaded", async () => {
-  let copy = t(getActiveLang());
+async function bootSuperCord() {
+  const initialLang = getActiveLang();
+  let copy = t(initialLang);
+  document.documentElement.lang = initialLang;
   const metaDescEl = document.querySelector('meta[name="description"]');
 
   // Selector de idioma
@@ -51,6 +53,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   const skipDownloadLabel = document.getElementById("skipDownloadLabel");
   const phaseToast = document.getElementById("phaseToast");
 
+  // Textos mínimos de Escena 1 antes de inicializar WebGL (arranque instantáneo)
+  if (activeLangCode) activeLangCode.textContent = copy.langCode;
+  btnLangSwitcher?.setAttribute("aria-label", copy.langSwitcherAria);
+  if (savynDeLabel) savynDeLabel.textContent = copy.scene1.creatorLabel;
+  if (ctaFeaturesLabel) ctaFeaturesLabel.textContent = copy.scene1.ctaFeatures;
+  if (skipDownloadLabel) skipDownloadLabel.textContent = copy.scene1.skipToDownload;
+  btnSkipToDownload?.setAttribute("aria-label", copy.scene1.skipToDownload);
+
   // Escena 2
   const scene2 = document.getElementById("scene2");
   const cardsDeckGrid = document.getElementById("cardsDeckGrid");
@@ -64,10 +74,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Escena 3
   const scene3 = document.getElementById("scene3");
-  const catalogScrollHeader = document.getElementById("catalogScrollHeader");
-  const catalogScrollTitle = document.getElementById("catalogScrollTitle");
   const btnBackToFeatures = document.getElementById("btnBackToFeatures");
   const backToFeaturesLabel = document.getElementById("backToFeaturesLabel");
+  const btnToCatalog = document.getElementById("btnToCatalog");
+  const toCatalogTopLabel = document.getElementById("toCatalogTopLabel");
   const btnOpenDonate = document.getElementById("btnOpenDonate");
   const donateBtnLabel = document.getElementById("donateBtnLabel");
   const scene3IconSpacer = document.getElementById("scene3IconSpacer");
@@ -80,12 +90,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const repoStarsCount = document.getElementById("repoStarsCount");
   const bubbleCascadeCta = document.getElementById("bubbleCascadeCta");
   const bubbleSubTray = document.getElementById("bubbleSubTray");
-  const pluginCatalogDock = document.getElementById("pluginCatalogDock");
-  const btnOpenMobileCatalog = document.getElementById("btnOpenMobileCatalog");
-  const mobileCatalogBtnLabel = document.getElementById("mobileCatalogBtnLabel");
-  const mobileCatalogModal = document.getElementById("mobileCatalogModal");
-  const mobileCatalogModalTitle = document.getElementById("mobileCatalogModalTitle");
-  const btnCloseMobileCatalog = document.getElementById("btnCloseMobileCatalog");
   const savynFinalAvatar = document.getElementById("savynFinalAvatar");
   const savynAuthorName = document.getElementById("savynAuthorName");
   const savynAuthorHandle = document.getElementById("savynAuthorHandle");
@@ -95,6 +99,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   const creditsLinksWrap = document.getElementById("creditsLinksWrap");
   const creditsLegalNote = document.getElementById("creditsLegalNote");
   const donateLegalNote = document.getElementById("donateLegalNote");
+
+  // Escena 4 (Catálogo dedicado)
+  const scene4 = document.getElementById("scene4");
+  const btnBackFromCatalog = document.getElementById("btnBackFromCatalog");
+  const backFromCatalogLabel = document.getElementById("backFromCatalogLabel");
+  const scene4CatalogTitle = document.getElementById("scene4CatalogTitle");
+  const scene4CatalogSubtitle = document.getElementById("scene4CatalogSubtitle");
+  const pluginCatalogDock = document.getElementById("pluginCatalogDock");
 
   // Modales nativos de Linux y Donaciones
   const linuxInstallModal = document.getElementById("linuxInstallModal");
@@ -206,14 +218,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   wireDialogLightDismissFallback(linuxInstallModal);
   wireDialogLightDismissFallback(donateModal);
-  wireDialogLightDismissFallback(mobileCatalogModal);
 
   btnOpenDonate?.addEventListener("click", openDonateModal);
   btnCloseDonateModal?.addEventListener("click", () => donateModal?.close());
-  btnOpenMobileCatalog?.addEventListener("click", () => {
-    if (mobileCatalogModal && !mobileCatalogModal.open) mobileCatalogModal.showModal();
-  });
-  btnCloseMobileCatalog?.addEventListener("click", () => mobileCatalogModal?.close());
 
   // Copiar comando de Linux siguiendo Modern Web Guidance (Invoker Commands + fallback)
   const copyTimers = new WeakMap();
@@ -398,7 +405,33 @@ document.addEventListener("DOMContentLoaded", async () => {
       .catch(() => {});
   }
 
-  initRepoStars();
+  let repoStarsInitialized = false;
+  let catalogInitialized = false;
+  let deferredHydrated = false;
+  let cardEls = [];
+  let cardInners = [];
+
+  function syncReducedMotionSvg() {
+    if (!cardsDeckGrid) return;
+    const fileGroup = cardsDeckGrid.querySelector(".inf-file");
+    const motions = cardsDeckGrid.querySelectorAll("animateMotion");
+    motions.forEach((m) => {
+      if (reducedMotion.matches) {
+        m.setAttribute("repeatCount", "0");
+        m.setAttribute("begin", "indefinite");
+      } else {
+        m.setAttribute("repeatCount", "indefinite");
+        m.setAttribute("begin", "0s");
+      }
+    });
+    if (fileGroup) {
+      if (reducedMotion.matches) {
+        fileGroup.setAttribute("transform", "translate(84, 26)");
+      } else {
+        fileGroup.removeAttribute("transform");
+      }
+    }
+  }
 
   function applyLanguage(lang) {
     copy = t(lang);
@@ -418,13 +451,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     toMainLabel.textContent = copy.scene2.nextBtn;
 
     backToFeaturesLabel.textContent = copy.scene3.backToFeatures;
+    if (toCatalogTopLabel) toCatalogTopLabel.textContent = copy.scene3.topCatalogBtn;
     donateBtnLabel.textContent = copy.scene3.donateBtn;
     scene3Title.textContent = copy.scene3.brandTitle;
     scene3Tagline.textContent = copy.scene3.tagline;
-    if (catalogScrollTitle) catalogScrollTitle.textContent = copy.scene3.catalogTitle;
-    if (mobileCatalogBtnLabel) mobileCatalogBtnLabel.textContent = copy.scene3.mobileCatalogBtn;
-    if (mobileCatalogModalTitle) mobileCatalogModalTitle.textContent = copy.scene3.catalogTitle;
-    btnCloseMobileCatalog?.setAttribute("aria-label", copy.scene3.closeCatalogLabel);
+    if (backFromCatalogLabel) backFromCatalogLabel.textContent = copy.scene3.catalogBackBtn;
+    if (scene4CatalogTitle) scene4CatalogTitle.textContent = copy.scene3.catalogTitle;
+    if (scene4CatalogSubtitle) scene4CatalogSubtitle.textContent = copy.scene3.catalogLabel;
     repoGithubBtn?.setAttribute("aria-label", copy.scene3.repoAria);
     savynAuthorName.textContent = copy.scene3.authorName;
     savynAuthorHandle.textContent = copy.scene3.authorHandle;
@@ -434,8 +467,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       savynManifestoLive.textContent = copy.scene3.authorManifesto;
     }
     creditsLeadLabel.textContent = copy.scene3.creditsLead;
-  if (creditsLegalNote) creditsLegalNote.textContent = copy.scene3.legalNotice;
-  if (donateLegalNote) donateLegalNote.textContent = copy.scene3.legalNotice;
+    if (creditsLegalNote) creditsLegalNote.textContent = copy.scene3.legalNotice;
+    if (donateLegalNote) donateLegalNote.textContent = copy.scene3.legalNotice;
 
     linuxInstallModal?.setAttribute("aria-label", copy.linuxModal.title);
     linuxCurlCode.textContent = copy.linuxModal.cmd;
@@ -487,6 +520,54 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  function ensureHydrated() {
+    if (deferredHydrated) return;
+    deferredHydrated = true;
+
+    const backEmblemHtml = renderCardBackEmblem();
+    cardsDeckGrid.innerHTML = copy.scene2.cards
+      .map((card, idx) => {
+        const subtitleHtml = card.subtitle
+          ? `<p class="card-subtitle">${card.subtitle}</p>`
+          : "";
+        const backFaceHtml =
+          idx === 0
+            ? `<div class="card-face card-back" aria-hidden="true">${backEmblemHtml}</div>`
+            : "";
+        return `
+          <article class="feature-card" data-card-id="${card.id}" data-accent="${card.accent}">
+            <div class="card-3d-inner">
+              <div class="card-face card-front">
+                <div class="card-icon-wrap">${renderCardIllustration(card.id)}</div>
+                <div class="card-copy">
+                  <h2 class="card-title">${card.title}</h2>
+                  ${subtitleHtml}
+                </div>
+                <button type="button" class="card-view-btn" data-card-id="${card.id}" data-plugin="${card.plugin}">
+                  ${copy.scene2.viewBtn}
+                </button>
+              </div>
+              ${backFaceHtml}
+            </div>
+          </article>`;
+      })
+      .join("");
+
+    cardEls = Array.from(cardsDeckGrid.querySelectorAll(".feature-card"));
+    cardInners = cardEls.map((el) => el.querySelector(".card-3d-inner"));
+    syncReducedMotionSvg();
+    applyLanguage(getActiveLang());
+
+    if (!repoStarsInitialized) {
+      repoStarsInitialized = true;
+      initRepoStars();
+    }
+    if (!catalogInitialized) {
+      catalogInitialized = true;
+      initPluginCatalog(pluginCatalogDock, copy);
+    }
+  }
+
   function closeLangMenu() {
     if (!langSwitcherMenu || langSwitcherMenu.hidden) return;
     langSwitcherMenu.hidden = true;
@@ -495,6 +576,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   btnLangSwitcher?.addEventListener("click", (e) => {
     e.stopPropagation();
+    ensureHydrated();
     const willOpen = langSwitcherMenu.hidden;
     langSwitcherMenu.hidden = !willOpen;
     btnLangSwitcher.setAttribute("aria-expanded", String(willOpen));
@@ -506,6 +588,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const chosen = opt.dataset.lang;
     closeLangMenu();
     if (chosen) {
+      ensureHydrated();
       setActiveLang(chosen);
       applyLanguage(chosen);
     }
@@ -521,65 +604,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (e.key === "Escape") closeLangMenu();
   });
 
-  initPluginCatalog(pluginCatalogDock, copy);
-
-  // Poblar inicialmente las 5 tarjetas y aplicar idioma detectado
-  const backEmblemHtml = renderCardBackEmblem();
-  cardsDeckGrid.innerHTML = copy.scene2.cards
-    .map((card, idx) => {
-      const subtitleHtml = card.subtitle
-        ? `<p class="card-subtitle">${card.subtitle}</p>`
-        : "";
-      const backFaceHtml =
-        idx === 0
-          ? `<div class="card-face card-back" aria-hidden="true">${backEmblemHtml}</div>`
-          : "";
-      return `
-        <article class="feature-card" data-card-id="${card.id}" data-accent="${card.accent}">
-          <div class="card-3d-inner">
-            <div class="card-face card-front">
-              <div class="card-icon-wrap">${renderCardIllustration(card.id)}</div>
-              <div class="card-copy">
-                <h2 class="card-title">${card.title}</h2>
-                ${subtitleHtml}
-              </div>
-              <button type="button" class="card-view-btn" data-card-id="${card.id}" data-plugin="${card.plugin}">
-                ${copy.scene2.viewBtn}
-              </button>
-            </div>
-            ${backFaceHtml}
-          </div>
-        </article>`;
-    })
-    .join("");
-
-  applyLanguage(getActiveLang());
-
-  const cardEls = Array.from(cardsDeckGrid.querySelectorAll(".feature-card"));
-  const cardInners = cardEls.map((el) => el.querySelector(".card-3d-inner"));
-
-  // Desactivar <animateMotion> en SVG si el usuario prefiere movimiento reducido
-  function syncReducedMotionSvg() {
-    const fileGroup = cardsDeckGrid.querySelector(".inf-file");
-    const motions = cardsDeckGrid.querySelectorAll("animateMotion");
-    motions.forEach((m) => {
-      if (reducedMotion.matches) {
-        m.setAttribute("repeatCount", "0");
-        m.setAttribute("begin", "indefinite");
-      } else {
-        m.setAttribute("repeatCount", "indefinite");
-        m.setAttribute("begin", "0s");
-      }
-    });
-    if (fileGroup) {
-      if (reducedMotion.matches) {
-        fileGroup.setAttribute("transform", "translate(84, 26)");
-      } else {
-        fileGroup.removeAttribute("transform");
-      }
-    }
-  }
-  syncReducedMotionSvg();
   reducedMotion.addEventListener?.("change", syncReducedMotionSvg);
 
   let stage;
@@ -631,15 +655,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rect = scene3IconSpacer.getBoundingClientRect();
     if (rect.height <= 0) return;
 
-    const isMobileLayout = window.innerWidth <= 680;
-    const scrollTop = isMobileLayout ? 0 : scene3.scrollTop || 0;
-    const scrollProgress = isMobileLayout ? 0 : Math.min(1, Math.max(0, scrollTop / 170));
-    scene3.style.setProperty("--catalog-scroll", scrollProgress.toFixed(4));
-    scene3.classList.toggle("is-scrolled-catalog", !isMobileLayout && scrollTop > 18);
-    if (catalogScrollHeader) {
-      catalogScrollHeader.setAttribute("aria-hidden", scrollProgress < 0.35 ? "true" : "false");
-    }
-    stage.state.exitFade = scrollProgress;
+    stage.state.exitFade = 0;
 
     const pxToWorldY = (py, halfVisH) => (1 - (2 * py) / vh) * halfVisH;
 
@@ -664,13 +680,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (reducedMotion.matches) stage.renderStatic();
   }
 
-  scene3?.addEventListener("scroll", syncScene3Layout, { passive: true });
-  window.addEventListener("supercord:catalog-rendered", () => requestAnimationFrame(syncScene3Layout));
   window.addEventListener("resize", () => requestAnimationFrame(syncScene3Layout));
   if (typeof ResizeObserver !== "undefined" && scene3IconSpacer) {
     const spacerObs = new ResizeObserver(() => requestAnimationFrame(syncScene3Layout));
     spacerObs.observe(scene3IconSpacer);
-    if (pluginCatalogDock) spacerObs.observe(pluginCatalogDock);
   }
   document.fonts?.ready?.then(() => requestAnimationFrame(syncScene3Layout));
 
@@ -692,6 +705,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     scene2Toast.hidden = true;
     scene2.hidden = true;
     scene3.hidden = true;
+    if (scene4) scene4.hidden = true;
     scene1.hidden = false;
     introCtaWrap.classList.remove("is-ready");
     if (btnSkipToDownload) {
@@ -1013,6 +1027,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function goToScene2() {
+    ensureHydrated();
     if (isTransitioning || !scene2.hidden) return;
     isTransitioning = true;
     if (tl) tl.kill();
@@ -1140,13 +1155,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function enterScene3Now() {
+    ensureHydrated();
+    stage.ensureDeferredReady();
     scene1.hidden = true;
     scene2.hidden = true;
+    if (scene4) scene4.hidden = true;
     scene3.hidden = false;
     scene3.scrollTop = 0;
-    scene3.style.setProperty("--catalog-scroll", "0");
-    scene3.classList.remove("is-scrolled-catalog");
-    if (catalogScrollHeader) catalogScrollHeader.setAttribute("aria-hidden", "true");
 
     const s = stage.state;
     s.exitFade = 0;
@@ -1158,7 +1173,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     syncScene3Layout();
     requestAnimationFrame(syncScene3Layout);
 
-    const heroEls = scene3.querySelectorAll(".scene3-topbar, .scene3-hero, #pluginCatalogDock, #scene3Credits");
+    const heroEls = scene3.querySelectorAll(".scene3-topbar, .scene3-hero, #scene3Credits");
     const sigCopy = scene3.querySelector(".savyn-signature-copy");
 
     bubbleCascadeCta?.classList.remove("is-expanded");
@@ -1238,6 +1253,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function goDirectToScene3() {
+    ensureHydrated();
     if (isTransitioning || !scene3.hidden) return;
     isTransitioning = true;
     if (tl) tl.kill();
@@ -1274,6 +1290,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function goToScene3() {
+    ensureHydrated();
     if (isTransitioning || !scene3.hidden) return;
     isTransitioning = true;
     if (scene2Tl) scene2Tl.kill();
@@ -1289,7 +1306,72 @@ document.addEventListener("DOMContentLoaded", async () => {
     exitS2.to([cardEls, scene2Nav], { opacity: 0, duration: 0.26, ease: "power2.in" }, 0);
   }
 
+  function goToScene4() {
+    ensureHydrated();
+    if (isTransitioning || !scene4 || !scene4.hidden) return;
+    isTransitioning = true;
+    if (scene3Tl) scene3Tl.kill();
+    stopTypewriter();
+
+    const s = stage.state;
+    const leaveS3 = gsap.timeline({
+      onComplete: () => {
+        scene3.hidden = true;
+        scene4.hidden = false;
+        scene4.scrollTop = 0;
+        s.discordReveal = 0;
+        s.sReveal = 0;
+        s.supercordProgress.fill(0);
+        s.exitFade = 0;
+
+        if (reducedMotion.matches) {
+          stage.renderStatic();
+          isTransitioning = false;
+          return;
+        }
+        gsap.fromTo(
+          scene4.querySelector(".scene4-inner"),
+          { opacity: 0, y: 16 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.36,
+            ease: "power3.out",
+            onComplete: () => {
+              gsap.set(scene4.querySelector(".scene4-inner"), { clearProps: "transform,opacity" });
+              isTransitioning = false;
+            }
+          }
+        );
+      }
+    });
+
+    leaveS3
+      .to(scene3.querySelector(".scene3-inner"), { opacity: 0, duration: 0.22, ease: "power2.in" }, 0)
+      .to(s, { discordReveal: 0, sReveal: 0, duration: 0.26, ease: "power2.in" }, 0)
+      .to(
+        s.supercordProgress,
+        { endArray: s.supercordProgress.map(() => 0), duration: 0.22, ease: "power2.in" },
+        0
+      )
+      .set(scene3.querySelector(".scene3-inner"), { clearProps: "opacity" });
+  }
+
+  function backFromCatalogToScene3() {
+    if (isTransitioning || !scene4 || scene4.hidden) return;
+    isTransitioning = true;
+
+    const leaveS4 = gsap.timeline({
+      onComplete: enterScene3Now
+    });
+
+    leaveS4
+      .to(scene4.querySelector(".scene4-inner"), { opacity: 0, y: 12, duration: 0.22, ease: "power2.in" }, 0)
+      .set(scene4.querySelector(".scene4-inner"), { clearProps: "transform,opacity" });
+  }
+
   function backToScene2() {
+    ensureHydrated();
     if (isTransitioning || scene3.hidden) return;
     isTransitioning = true;
     if (scene3Tl) scene3Tl.kill();
@@ -1299,8 +1381,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const leaveS3 = gsap.timeline({
       onComplete: () => {
         scene3.hidden = true;
-        scene3.style.setProperty("--catalog-scroll", "0");
-        scene3.classList.remove("is-scrolled-catalog");
         bubbleCascadeCta?.classList.remove("is-expanded");
         s.exitFade = 0;
         s.discordCustomScale = 1.0;
@@ -1358,6 +1438,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   btnBackToIntro?.addEventListener("click", backToScene1);
   btnToMain?.addEventListener("click", goToScene3);
   btnBackToFeatures?.addEventListener("click", backToScene2);
+  btnToCatalog?.addEventListener("click", goToScene4);
+  btnBackFromCatalog?.addEventListener("click", backFromCatalogToScene3);
 
   cardsDeckGrid.addEventListener("click", (e) => {
     const btn = e.target.closest(".card-view-btn");
@@ -1377,5 +1459,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
+  // Arrancar la intro 3D al instante y preparar Escena 2, estrellas y catálogo en segundo plano
   playIntro();
-});
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(() => ensureHydrated(), { timeout: 600 });
+  } else {
+    requestAnimationFrame(() => setTimeout(ensureHydrated, 80));
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootSuperCord);
+} else {
+  bootSuperCord();
+}
