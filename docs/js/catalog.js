@@ -184,6 +184,11 @@ function writeCache(items) {
   } catch {}
 }
 
+function syncMobileCatalogMirror(html) {
+  const mobileBody = document.getElementById("mobileCatalogBody");
+  if (mobileBody) mobileBody.innerHTML = html;
+}
+
 function renderLoading(containerEl, scene3Copy) {
   const skeletonCard = `
     <div class="catalog-card is-skeleton" aria-hidden="true">
@@ -194,15 +199,19 @@ function renderLoading(containerEl, scene3Copy) {
       <span class="catalog-skeleton-line body"></span>
       <span class="catalog-skeleton-line body short"></span>
     </div>`;
+  const stripHtml = `<div class="catalog-strip">${skeletonCard}${skeletonCard}${skeletonCard}</div>`;
   containerEl.innerHTML = `
     <p class="catalog-label">${escapeHtml(scene3Copy.catalogLoading)}</p>
-    <div class="catalog-strip">${skeletonCard}${skeletonCard}${skeletonCard}</div>`;
+    ${stripHtml}`;
+  syncMobileCatalogMirror(stripHtml);
 }
 
 function renderEmpty(containerEl, scene3Copy) {
+  const emptyHtml = `<p class="catalog-empty">${escapeHtml(scene3Copy.catalogEmpty)}</p>`;
   containerEl.innerHTML = `
     <p class="catalog-label">${escapeHtml(scene3Copy.catalogLabel)}</p>
-    <p class="catalog-empty">${escapeHtml(scene3Copy.catalogEmpty)}</p>`;
+    ${emptyHtml}`;
+  syncMobileCatalogMirror(emptyHtml);
 }
 
 function renderCatalog(containerEl, items, scene3Copy, lang = getActiveLang()) {
@@ -243,9 +252,11 @@ function renderCatalog(containerEl, items, scene3Copy, lang = getActiveLang()) {
     })
     .join("");
 
+  const stripHtml = `<div class="catalog-strip">${cardsHtml}</div>`;
   containerEl.innerHTML = `
     <p class="catalog-label">${escapeHtml(scene3Copy.catalogLabel)}</p>
-    <div class="catalog-strip">${cardsHtml}</div>`;
+    ${stripHtml}`;
+  syncMobileCatalogMirror(stripHtml);
 
   const scene3El = containerEl.closest("#scene3");
   if (scene3El) {

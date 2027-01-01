@@ -81,6 +81,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const bubbleCascadeCta = document.getElementById("bubbleCascadeCta");
   const bubbleSubTray = document.getElementById("bubbleSubTray");
   const pluginCatalogDock = document.getElementById("pluginCatalogDock");
+  const btnOpenMobileCatalog = document.getElementById("btnOpenMobileCatalog");
+  const mobileCatalogBtnLabel = document.getElementById("mobileCatalogBtnLabel");
+  const mobileCatalogModal = document.getElementById("mobileCatalogModal");
+  const mobileCatalogModalTitle = document.getElementById("mobileCatalogModalTitle");
+  const btnCloseMobileCatalog = document.getElementById("btnCloseMobileCatalog");
   const savynFinalAvatar = document.getElementById("savynFinalAvatar");
   const savynAuthorName = document.getElementById("savynAuthorName");
   const savynAuthorHandle = document.getElementById("savynAuthorHandle");
@@ -197,9 +202,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   wireDialogLightDismissFallback(linuxInstallModal);
   wireDialogLightDismissFallback(donateModal);
+  wireDialogLightDismissFallback(mobileCatalogModal);
 
   btnOpenDonate?.addEventListener("click", openDonateModal);
   btnCloseDonateModal?.addEventListener("click", () => donateModal?.close());
+  btnOpenMobileCatalog?.addEventListener("click", () => {
+    if (mobileCatalogModal && !mobileCatalogModal.open) mobileCatalogModal.showModal();
+  });
+  btnCloseMobileCatalog?.addEventListener("click", () => mobileCatalogModal?.close());
 
   // Copiar comando de Linux siguiendo Modern Web Guidance (Invoker Commands + fallback)
   const copyTimers = new WeakMap();
@@ -408,6 +418,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     scene3Title.textContent = copy.scene3.brandTitle;
     scene3Tagline.textContent = copy.scene3.tagline;
     if (catalogScrollTitle) catalogScrollTitle.textContent = copy.scene3.catalogTitle;
+    if (mobileCatalogBtnLabel) mobileCatalogBtnLabel.textContent = copy.scene3.mobileCatalogBtn;
+    if (mobileCatalogModalTitle) mobileCatalogModalTitle.textContent = copy.scene3.catalogTitle;
+    btnCloseMobileCatalog?.setAttribute("aria-label", copy.scene3.closeCatalogLabel);
     repoGithubBtn?.setAttribute("aria-label", copy.scene3.repoAria);
     savynAuthorName.textContent = copy.scene3.authorName;
     savynAuthorHandle.textContent = copy.scene3.authorHandle;
@@ -612,10 +625,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const rect = scene3IconSpacer.getBoundingClientRect();
     if (rect.height <= 0) return;
 
-    const scrollTop = scene3.scrollTop || 0;
-    const scrollProgress = Math.min(1, Math.max(0, scrollTop / 170));
+    const isMobileLayout = window.innerWidth <= 680;
+    const scrollTop = isMobileLayout ? 0 : scene3.scrollTop || 0;
+    const scrollProgress = isMobileLayout ? 0 : Math.min(1, Math.max(0, scrollTop / 170));
     scene3.style.setProperty("--catalog-scroll", scrollProgress.toFixed(4));
-    scene3.classList.toggle("is-scrolled-catalog", scrollTop > 18);
+    scene3.classList.toggle("is-scrolled-catalog", !isMobileLayout && scrollTop > 18);
     if (catalogScrollHeader) {
       catalogScrollHeader.setAttribute("aria-hidden", scrollProgress < 0.35 ? "true" : "false");
     }

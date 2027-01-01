@@ -11,13 +11,16 @@
   <meta property="og:url" content="https://mvp-savyn.github.io/SuperCord/" />
   <meta property="og:title" content="SuperCord — Las mejoras que Discord necesita para ser perfecto" />
   <meta property="og:description" content="Desbloquea los límites de Discord gratis y sin abusar de sus APIs: envíos sin límite, pantalla 4K 120 FPS por GPU, Watch Together sin anuncios, vídeos locales y Stremio en llamada." />
-  <meta property="og:image" content="https://mvp-savyn.github.io/SuperCord/assets/og-preview.png" />
+  <meta property="og:image" content="https://mvp-savyn.github.io/SuperCord/assets/og-preview.jpg" />
+  <meta property="og:image:secure_url" content="https://mvp-savyn.github.io/SuperCord/assets/og-preview.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="SuperCord — Las mejoras que Discord necesita para ser perfecto" />
   <meta name="twitter:description" content="Desbloquea los límites de Discord gratis y sin abusar de sus APIs: envíos sin límite, pantalla 4K 120 FPS por GPU, Watch Together sin anuncios, vídeos locales y Stremio en llamada." />
-  <meta name="twitter:image" content="https://mvp-savyn.github.io/SuperCord/assets/og-preview.png" />
+  <meta name="twitter:image" content="https://mvp-savyn.github.io/SuperCord/assets/og-preview.jpg" />
+  <link rel="image_src" href="https://mvp-savyn.github.io/SuperCord/assets/og-preview.jpg" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -175,6 +178,18 @@
         </div>
       </header>
 
+      <div class="mobile-catalog-trigger-wrap">
+        <button type="button" class="mobile-catalog-btn" id="btnOpenMobileCatalog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+          <span id="mobileCatalogBtnLabel">Ver catálogo de plugins</span>
+        </button>
+      </div>
+
       <div class="plugin-catalog-dock" id="pluginCatalogDock" aria-label="Catálogo oficial de plugins de SuperCord"></div>
 
       <footer class="scene3-footer">
@@ -213,6 +228,26 @@
       </footer>
     </div>
   </section>
+
+  <!-- Modal nativo del catálogo de plugins para móvil -->
+  <dialog
+    id="mobileCatalogModal"
+    class="water-modal-dialog mobile-catalog-dialog"
+    closedby="any"
+    aria-labelledby="mobileCatalogModalTitle"
+  >
+    <div class="water-modal-shell mobile-catalog-shell">
+      <div class="mobile-catalog-head">
+        <h2 class="mobile-catalog-title" id="mobileCatalogModalTitle">Catálogo de plugins</h2>
+        <button type="button" class="video-modal-close" id="btnCloseMobileCatalog" aria-label="Cerrar catálogo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="mobile-catalog-body" id="mobileCatalogBody"></div>
+    </div>
+  </dialog>
 
   <!-- Modal nativo de vista previa en vídeo silencioso -->
   <dialog
