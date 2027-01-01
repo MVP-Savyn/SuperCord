@@ -725,7 +725,7 @@ if ($resolvedSrc -ne $resolvedDst) {
 } else {
     Write-Log "SourceDir == DataDir ($resolvedDst); skipping self-copy."
 }
-foreach ($reqFile in @("supercord-loader.js", "package.json", "manager\main.cjs", "manager\preload.js", "manager\renderer.js", "manager\renderer.css", "manager\zip.cjs", "manager\win-backdrop.exe")) {
+foreach ($reqFile in @("supercord-loader.js", "package.json", "manager\main.cjs", "manager\preload.js", "manager\renderer.js", "manager\renderer.css", "manager\zip.cjs", "manager\win-backdrop.exe", "manager\welcome\welcome-bundle.js")) {
     $fp = Join-Path $DataDir $reqFile
     Write-Log "Verify file: exists=$(Test-Path $fp) -> $fp"
 }

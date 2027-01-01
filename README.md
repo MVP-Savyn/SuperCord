@@ -58,6 +58,8 @@ SuperCord descubre automáticamente todos los plugins publicados con el topic `s
 ## Características principales
 
 - **Integración nativa en Discord:** agrega una sección dedicada **SuperCord** justo encima del resto de plugins en `Ajustes > Plugins`, respetando el tema, las variables CSS y los menús de configuración nativos de Vencord/Equicord.
+- **Bienvenida interactiva y activación rápida:** la primera vez que arranca SuperCord muestra una pantalla de bienvenida acuática offline donde puedes explorar, previsualizar (si existe `demo.webm`) e instalar o activar los plugins principales antes de entrar en ajustes.
+- **Icono de Discord personalizable:** permite sustituir en vivo el icono superior izquierdo de Discord por variantes de SuperCord (agua, dorado, magia oscura, cristal u océano) con opción de animación.
 - **Descubrimiento automático desde GitHub:** detecta nuevos plugins y versiones mediante el topic `supercord-plugin` con caché local (6 h) y soporte multiidioma (ES, EN, PT, FR).
 - **Instalación y actualización atómica en 1 clic:** descarga por HTTPS el paquete exacto para tu sistema y arquitectura, valida la integridad CRC-32 del archivo `.zip`, protege contra Zip-Slip y realiza rollback automático si algo falla.
 - **Safe Mode anticrash:** si Discord se cierra dos veces seguidas en menos de 15 segundos, SuperCord desactiva temporalmente los plugins externos para permitir arrancar Vencord/Equicord sin bloqueos.
@@ -97,7 +99,8 @@ SuperCord/
 │   ├── zip.cjs                        # Validador/extractor ZIP puro Node (anti-Zip-Slip + CRC-32)
 │   ├── preload.js                     # Puente contextBridge mínimo (window.SuperCordNative)
 │   ├── renderer.js                    # Sección nativa "SuperCord" dentro de Settings > Plugins
-│   └── renderer.css                   # Estilos con variables nativas de Discord/Vencord
+│   ├── renderer.css                   # Estilos con variables nativas de Discord/Vencord
+│   └── welcome/welcome-bundle.js      # Motor 3D offline de la pantalla de bienvenida
 ├── installer/                         # Instaladores multiplataforma cero rastro
 │   ├── SuperCord.iss                  # Inno Setup 6 (Windows, 4 modos)
 │   ├── windows/install-supercord.ps1  # Autodetección + migración transparente desde CinemaCord

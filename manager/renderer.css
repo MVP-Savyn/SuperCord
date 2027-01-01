@@ -101,12 +101,6 @@
     border-color: rgba(191, 219, 254, 0.55);
 }
 
-.supercord-btn-compact {
-    padding: 3px 9px;
-    font-size: 11px;
-    border-radius: 999px;
-}
-
 .supercord-icon-btn {
     appearance: none;
     border: none;
@@ -173,73 +167,6 @@
 
 .supercord-spin svg {
     animation: supercord-spin 0.9s linear infinite;
-}
-
-/* Flag language switcher */
-.supercord-lang-wrap {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-}
-
-.supercord-lang-btn {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 26px;
-    padding: 0 7px;
-    border-radius: 6px;
-    border: 1px solid rgba(56, 139, 253, 0.28);
-    background: rgba(56, 139, 253, 0.12);
-    color: #d8e8ff;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: background 120ms ease, border-color 120ms ease;
-}
-
-.supercord-lang-btn:hover {
-    background: rgba(56, 139, 253, 0.24);
-    border-color: rgba(88, 166, 255, 0.55);
-}
-
-.supercord-lang-menu {
-    position: absolute;
-    top: calc(100% + 5px);
-    right: 0;
-    z-index: 10050;
-    min-width: 132px;
-    padding: 4px;
-    border-radius: 8px;
-    background: rgba(18, 24, 38, 0.98);
-    border: 1px solid rgba(88, 166, 255, 0.38);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.supercord-lang-option {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: #d8e8ff;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 6px 8px;
-    border-radius: 6px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-align: left;
-}
-
-.supercord-lang-option:hover,
-.supercord-lang-option-active {
-    background: rgba(56, 139, 253, 0.22);
-    color: #fff;
 }
 
 .supercord-flag {
@@ -405,6 +332,44 @@
     border-style: dashed;
     border-color: rgba(56, 139, 253, 0.35);
     background: linear-gradient(135deg, rgba(24, 38, 66, 0.78) 0%, rgba(19, 24, 34, 0.84) 100%);
+}
+
+.supercord-card-more {
+    appearance: none;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    text-align: center;
+    background: transparent;
+    backdrop-filter: none;
+    border: 1px dashed rgba(88, 166, 255, 0.42);
+    color: #9ecbff;
+    font-family: inherit;
+    box-shadow: none;
+}
+
+.supercord-card-more:hover,
+.supercord-card-more:focus-visible {
+    background: rgba(56, 139, 253, 0.09);
+    border-color: rgba(110, 178, 255, 0.78);
+    color: #eef6ff;
+    box-shadow: none;
+    outline: none;
+}
+
+.supercord-card-more-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.supercord-card-more-sub {
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(165, 196, 238, 0.78);
 }
 
 .supercord-card-top {
@@ -619,22 +584,6 @@
     cursor: pointer;
 }
 
-.supercord-modal-topics {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.supercord-topic-pill {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(56, 139, 253, 0.12);
-    border: 1px solid rgba(56, 139, 253, 0.22);
-    color: #8cc4ff;
-}
-
 .supercord-modal-footer {
     display: flex;
     align-items: center;
@@ -694,54 +643,6 @@
     background: rgba(59, 130, 246, 0.28);
     border-color: rgba(96, 165, 250, 0.65);
     color: #dbeafe;
-}
-
-/* Compact Auto-Update Toggle Pill */
-.supercord-autoupdate-btn {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 26px;
-    padding: 0 9px;
-    border-radius: 999px;
-    border: 1px solid rgba(56, 139, 253, 0.26);
-    background: rgba(56, 139, 253, 0.08);
-    color: rgba(190, 212, 242, 0.8);
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.supercord-autoupdate-btn:hover:not(:disabled) {
-    background: rgba(56, 139, 253, 0.18);
-    border-color: rgba(88, 166, 255, 0.5);
-    color: #eef6ff;
-}
-
-.supercord-autoupdate-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-
-.supercord-autoupdate-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: rgba(148, 163, 184, 0.6);
-    transition: background 140ms ease, box-shadow 140ms ease;
-}
-
-.supercord-autoupdate-on {
-    background: rgba(37, 99, 235, 0.26);
-    border-color: rgba(96, 165, 250, 0.65);
-    color: #dbeafe;
-}
-
-.supercord-autoupdate-on .supercord-autoupdate-dot {
-    background: #60a5fa;
-    box-shadow: 0 0 8px rgba(96, 165, 250, 0.85);
 }
 
 /* Clickable 10s Bottom-Right Update Notification Toast */
@@ -874,24 +775,6 @@
     background: linear-gradient(90deg, #f87171 0%, #dc2626 100%);
 }
 
-/* Window & Transparency controls + native DWM glass surface */
-.supercord-win-btn-active {
-    color: #93c5fd !important;
-    border-color: rgba(88, 166, 255, 0.55) !important;
-    background: rgba(56, 139, 253, 0.22) !important;
-}
-
-.supercord-win-modal {
-    max-width: 520px;
-}
-
-.supercord-win-subtitle {
-    margin: 0;
-    font-size: 13px;
-    color: rgba(203, 219, 240, 0.85);
-    line-height: 1.45;
-}
-
 .supercord-win-warn {
     display: flex;
     align-items: center;
@@ -906,106 +789,35 @@
     line-height: 1.35;
 }
 
-.supercord-win-label {
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #93c5fd;
+/* In-app confirmation modal (replaces blocking window.confirm) */
+.supercord-confirm-modal {
+    width: min(420px, 100%);
 }
 
-.supercord-win-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+.supercord-confirm-body {
+    padding: 18px 20px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: rgba(226, 236, 250, 0.94);
 }
 
-.supercord-win-pill {
-    appearance: none;
-    border: 1px solid rgba(56, 139, 253, 0.28);
-    background: rgba(15, 25, 42, 0.65);
-    color: #c9d8ec;
-    border-radius: 999px;
-    padding: 6px 12px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.supercord-win-pill:hover {
-    border-color: rgba(88, 166, 255, 0.55);
-    color: #fff;
-}
-
-.supercord-win-pill-active {
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    border-color: rgba(147, 197, 253, 0.65);
-    color: #fff;
-}
-
-.supercord-win-mode-desc {
-    font-size: 12.5px;
-    color: rgba(203, 219, 240, 0.78);
-    line-height: 1.4;
-}
-
-.supercord-win-row {
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: rgba(15, 25, 42, 0.55);
-    border: 1px solid rgba(56, 139, 253, 0.2);
-}
-
-.supercord-win-slider {
-    width: 100%;
-    accent-color: #3b82f6;
-    cursor: pointer;
-}
-
-.supercord-win-toggle-row {
+.supercord-confirm-actions {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: rgba(15, 25, 42, 0.55);
-    border: 1px solid rgba(56, 139, 253, 0.2);
-    cursor: pointer;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid rgba(56, 139, 253, 0.18);
 }
 
-.supercord-win-toggle-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
+.supercord-dc-btn-danger {
+    background: #dc2626;
+    border-color: transparent;
+    color: #ffffff;
 }
 
-.supercord-win-toggle-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: #eef6ff;
-}
-
-.supercord-win-toggle-desc {
-    font-size: 11.5px;
-    color: rgba(190, 210, 236, 0.75);
-    line-height: 1.35;
-}
-
-.supercord-win-checkbox {
-    width: 18px;
-    height: 18px;
-    accent-color: #3b82f6;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.supercord-win-status {
-    font-size: 12px;
-    color: #93c5fd;
-    min-height: 16px;
+.supercord-dc-btn-danger:hover:not(:disabled) {
+    background: #b91c1c;
 }
 
 /* Sidebar nav item (above Vencord) — stylized blue */
@@ -1145,6 +957,13 @@
     font-weight: 600;
     color: var(--header-primary, #f2f3f5);
     line-height: 1.3;
+}
+
+.supercord-dc-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .supercord-dc-section-sub {
@@ -1441,237 +1260,8 @@
     padding-top: 2px;
 }
 
-/* Single-layer Real Background Transparency — tint applied ONLY ONCE on #app-mount
-   so nested panels NEVER compound darkness into solid black. */
-html.supercord-glass-mode,
-html.supercord-glass-mode body {
-    background: transparent !important;
-    background-color: transparent !important;
-}
-
-html.supercord-glass-mode #app-mount {
-    background: rgba(0, 0, 0, var(--sc-bg-alpha, 0.38)) !important;
-    background-color: rgba(0, 0, 0, var(--sc-bg-alpha, 0.38)) !important;
-}
-
-html.supercord-glass-mode [class*="appMount_"],
-html.supercord-glass-mode [class*="app_"],
-html.supercord-glass-mode [class*="bg_"],
-html.supercord-glass-mode [class*="layers_"],
-html.supercord-glass-mode [class*="layer_"],
-html.supercord-glass-mode [class*="base_"],
-html.supercord-glass-mode [class*="content_"],
-html.supercord-glass-mode [class*="page_"],
-html.supercord-glass-mode nav[class*="guilds_"],
-html.supercord-glass-mode [class*="guilds_"] [class*="scroller_"],
-html.supercord-glass-mode [class*="guilds_"] [class*="tree_"],
-html.supercord-glass-mode [class*="sidebar_"],
-html.supercord-glass-mode [class*="sidebar_"]::before,
-html.supercord-glass-mode [class*="sidebar_"]::after,
-html.supercord-glass-mode [class*="sidebarList_"],
-html.supercord-glass-mode [class*="sidebarList_"]::before,
-html.supercord-glass-mode [class*="sidebarList_"]::after,
-html.supercord-glass-mode [class*="sidebar_"] > div,
-html.supercord-glass-mode [class*="sidebarList_"] > div,
-html.supercord-glass-mode [class*="sidebarList_"] nav,
-html.supercord-glass-mode [class*="sidebarList_"] [class*="container_"],
-html.supercord-glass-mode [class*="sidebarList_"] [class*="scroller_"],
-html.supercord-glass-mode [class*="sidebarList_"] [class*="scrollerBase_"],
-html.supercord-glass-mode [class*="sidebar_"] [class*="container_"],
-html.supercord-glass-mode [class*="sidebar_"] [class*="scroller_"],
-html.supercord-glass-mode [class*="sidebar_"] [class*="scrollerBase_"],
-html.supercord-glass-mode [class*="privateChannels_"],
-html.supercord-glass-mode [class*="privateChannels_"] [class*="scroller_"],
-html.supercord-glass-mode [class*="panels_"],
-html.supercord-glass-mode [class*="panels_"]::before,
-html.supercord-glass-mode [class*="panels_"]::after,
-html.supercord-glass-mode [class*="panels_"] > div,
-html.supercord-glass-mode [class*="panels_"] [class*="mask_"],
-html.supercord-glass-mode [class*="panels_"] [class*="backdrop_"],
-html.supercord-glass-mode [class*="panels_"] [class*="overlay_"],
-html.supercord-glass-mode [class*="panels_"] [class*="scrim_"],
-html.supercord-glass-mode [class*="panels_"] [data-testid*="quest"],
-html.supercord-glass-mode [class*="panels_"] [data-testid*="quest"]::before,
-html.supercord-glass-mode [class*="panels_"] [data-testid*="quest"]::after,
-html.supercord-glass-mode [class*="sidebar_"] > [class*="mask_"],
-html.supercord-glass-mode [class*="sidebar_"] > [class*="backdrop_"],
-html.supercord-glass-mode [class*="sidebar_"] > [class*="overlay_"],
-html.supercord-glass-mode [class*="sidebar_"] > [class*="scrim_"],
-html.supercord-glass-mode [class*="chat_"],
-html.supercord-glass-mode [class*="chat_"] > [class*="content_"],
-html.supercord-glass-mode [class*="chatContent_"],
-html.supercord-glass-mode [class*="chatContent_"] > main,
-html.supercord-glass-mode [class*="channelChatWrapper_"],
-html.supercord-glass-mode [class*="channelCallWrapper_"],
-html.supercord-glass-mode [class*="channelCallWrapper_"]::before,
-html.supercord-glass-mode [class*="channelCallWrapper_"]::after,
-html.supercord-glass-mode [class*="voiceCallWrapper_"],
-html.supercord-glass-mode [class*="voiceCallWrapper_"]::before,
-html.supercord-glass-mode [class*="voiceCallWrapper_"]::after,
-html.supercord-glass-mode [class*="callContainer_"],
-html.supercord-glass-mode [class*="callContainer_"]::before,
-html.supercord-glass-mode [class*="callContainer_"]::after,
-html.supercord-glass-mode [class*="callContainer_"] > div:not(button):not([role="button"]):not(.cc-activity-tile):not(.cc-activity-invite),
-html.supercord-glass-mode [class*="callContainer_"] > div:not(.cc-activity-tile):not(.cc-activity-invite) > div:not(button):not([role="button"]):not([class*="tile_"]):not(.cc-activity-tile):not(.cc-activity-invite),
-html.supercord-glass-mode [class*="callContainer_"] > div:not(.cc-activity-tile):not(.cc-activity-invite) > div:not(.cc-activity-tile):not(.cc-activity-invite) > div:not(button):not([role="button"]):not([class*="tile_"]):not(.cc-activity-tile):not(.cc-activity-invite),
-html.supercord-glass-mode [class*="callContainer_"] [class*="wrapper_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="callContainer_"] [class*="wrapper_"]:not([class*="tile_"] *)::before,
-html.supercord-glass-mode [class*="callContainer_"] [class*="wrapper_"]:not([class*="tile_"] *)::after,
-html.supercord-glass-mode [class*="callContainer_"] [class*="root_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="callContainer_"] [class*="root_"]:not([class*="tile_"] *)::before,
-html.supercord-glass-mode [class*="callContainer_"] [class*="root_"]:not([class*="tile_"] *)::after,
-html.supercord-glass-mode [class*="callContainer_"] [class*="videoGrid_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="videoGridWrapper_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="videoWrapper_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="scroller_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"]::before,
-html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"]::after,
-html.supercord-glass-mode [class*="callContainer_"] [class*="background_"]:not([class*="tile_"] *):not([class*="avatar"] *),
-html.supercord-glass-mode [class*="callContainer_"] [class*="background_"]:not([class*="tile_"] *):not([class*="avatar"] *)::before,
-html.supercord-glass-mode [class*="callContainer_"] [class*="background_"]:not([class*="tile_"] *):not([class*="avatar"] *)::after,
-html.supercord-glass-mode [class*="callContainer_"] [class*="backdrop_"]:not(.cc-url-modal-backdrop),
-html.supercord-glass-mode [class*="callContainer_"] [class*="overlay_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="callContainer_"] [class*="noVideo_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="idle_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="minimum_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="empty"]:not(button):not([role="button"]),
-html.supercord-glass-mode [class*="callContainer_"] [class*="lobby"],
-html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="wrapper_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="root_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="background_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="channelCallWrapper_"] [class*="gradient"],
-html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="wrapper_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="root_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="background_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="voiceCallWrapper_"] [class*="gradient"],
-html.supercord-glass-mode [class*="channelChatWrapper_"] [class*="wrapper_"]:not([class*="tile_"] *),
-html.supercord-glass-mode [class*="channelChatWrapper_"] [class*="gradient"],
-html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"],
-html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"]::before,
-html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"]::after,
-html.supercord-glass-mode [class*="wrapper_"][class*="minimum_"] > div:not(button):not([role="button"]),
-html.supercord-glass-mode [class*="wrapper_"][class*="video_"],
-html.supercord-glass-mode [class*="videoGridWrapper_"],
-html.supercord-glass-mode [class*="videoBackground_"],
-html.supercord-glass-mode [class*="callBackground_"],
-html.supercord-glass-mode [class*="gradientBackground_"],
-html.supercord-glass-mode [class*="gradientBackground_"]::before,
-html.supercord-glass-mode [class*="gradientBackground_"]::after,
-html.supercord-glass-mode [class*="gradientBackground_"] > div:not(button):not([role="button"]),
-html.supercord-glass-mode [class*="gradientContainer_"],
-html.supercord-glass-mode [class*="gradientContainer_"]::before,
-html.supercord-glass-mode [class*="gradientContainer_"]::after,
-html.supercord-glass-mode [class*="gradientContainer_"] > div:not(button):not([role="button"]),
-html.supercord-glass-mode [class*="root_"][class*="idle_"],
-html.supercord-glass-mode [class*="root_"][class*="idle_"]::before,
-html.supercord-glass-mode [class*="root_"][class*="idle_"]::after,
-html.supercord-glass-mode [class*="root_"][class*="video_"],
-html.supercord-glass-mode [class*="noChannel_"],
-html.supercord-glass-mode [class*="members_"],
-html.supercord-glass-mode [class*="membersWrap_"],
-html.supercord-glass-mode [class*="members_"] [class*="scroller_"],
-html.supercord-glass-mode [class*="container_"][class*="themed_"],
-html.supercord-glass-mode [class*="subtitleContainer_"],
-html.supercord-glass-mode [class*="title_"][class*="container_"],
-html.supercord-glass-mode [class*="bar_"][class*="systemBar_"],
-html.supercord-glass-mode [class*="titleBar_"],
-html.supercord-glass-mode [class*="nowPlayingColumn_"],
-html.supercord-glass-mode [class*="container_"][class*="tabBody_"],
-html.supercord-glass-mode [class*="peopleColumn_"],
-html.supercord-glass-mode [class*="chatGradient"],
-html.supercord-glass-mode [class*="gradientTop_"],
-html.supercord-glass-mode [class*="gradientBottom_"],
-html.supercord-glass-mode [class*="standardSidebarView_"],
-html.supercord-glass-mode [class*="contentRegion_"],
-html.supercord-glass-mode [class*="contentRegionScroller_"],
-html.supercord-glass-mode [class*="sidebarRegion_"],
-html.supercord-glass-mode [class*="sidebarRegionScroller_"] {
-    background: transparent !important;
-    background-color: transparent !important;
-    background-image: none !important;
-}
-
-/* Hide Discord's decorative animated purple/blue gradient layer and fixed-height SVG backdrop in empty voice channels */
-html.supercord-glass-mode [class*="pulseGradient_"],
-html.supercord-glass-mode [class*="pulseBackground_"],
-html.supercord-glass-mode [class*="gradientBackground_"] [class*="pulse"],
-html.supercord-glass-mode [class*="gradientBackground_"] > canvas,
-html.supercord-glass-mode [class*="callContainer_"] [class*="container_"]:has([class*="joinButton_"]) > svg,
-html.supercord-glass-mode [class*="callContainer_"] > [class*="root_"] > div > [class*="container_"] > svg {
-    display: none !important;
-}
-html.supercord-glass-mode [class*="gradientBackground_"],
-html.supercord-glass-mode [class*="callContainer_"] [class*="gradient"] {
-    box-shadow: none !important;
-}
-
-/* Override Discord's inner theme variables so NO nested surface paints opaque black */
-html.supercord-glass-mode,
-html.supercord-glass-mode.theme-dark,
-html.supercord-glass-mode.theme-darker,
-html.supercord-glass-mode.theme-midnight,
-html.supercord-glass-mode.visual-refresh,
-html.supercord-glass-mode body,
-html.supercord-glass-mode #app-mount,
-html.supercord-glass-mode .theme-dark,
-html.supercord-glass-mode .theme-darker,
-html.supercord-glass-mode .theme-midnight,
-html.supercord-glass-mode .visual-refresh {
-    --background-primary: transparent !important;
-    --background-secondary: transparent !important;
-    --background-secondary-alt: rgba(0, 0, 0, 0.18) !important;
-    --background-tertiary: transparent !important;
-    --background-floating: rgba(0, 0, 0, 0.72) !important;
-    --bg-base-primary: transparent !important;
-    --bg-base-secondary: transparent !important;
-    --bg-base-tertiary: transparent !important;
-    --bg-base-low: transparent !important;
-    --bg-base-lower: transparent !important;
-    --bg-base-lowest: transparent !important;
-    --bg-overlay-chat: transparent !important;
-    --bg-overlay-app-frame: transparent !important;
-    --app-frame-background: transparent !important;
-    --home-background: transparent !important;
-    --channeltextarea-background: rgba(255, 255, 255, 0.06) !important;
-    --background-base-low: transparent !important;
-    --background-base-lower: transparent !important;
-    --background-base-lowest: transparent !important;
-    --background-gradient-low: transparent !important;
-    --background-gradient-lower: transparent !important;
-    --background-gradient-lowest: transparent !important;
-    --background-gradient-high: transparent !important;
-    --background-gradient-higher: transparent !important;
-    --background-gradient-highest: transparent !important;
-    --background-surface-high: rgba(0, 0, 0, 0.28) !important;
-    --background-surface-higher: rgba(0, 0, 0, 0.36) !important;
-    --background-surface-highest: rgba(0, 0, 0, 0.48) !important;
-    --chat-background-default: transparent !important;
-    --custom-channel-members-bg: transparent !important;
-    --custom-theme-background: transparent !important;
-    --background-gradient-chat: transparent !important;
-    --__header-bar-background: transparent !important;
-    --modal-background: rgba(0, 0, 0, 0.42) !important;
-    --modal-footer-background: rgba(0, 0, 0, 0.34) !important;
-}
-
-html.supercord-glass-mode .supercord-settings-dialog,
-html.supercord-glass-mode .supercord-settings-dialog > div,
-html.supercord-glass-mode .supercord-settings-dialog > div > div,
-html.supercord-glass-mode .supercord-settings-dialog [class*="modal"],
-html.supercord-glass-mode .supercord-settings-dialog [class*="root_"],
-html.supercord-glass-mode .supercord-settings-dialog [class*="content"],
-html.supercord-glass-mode .supercord-settings-dialog [class*="sidebar"],
-html.supercord-glass-mode .supercord-settings-dialog [class*="scroller"],
-html.supercord-glass-mode .supercord-settings-dialog [class*="panel"],
-html.supercord-glass-mode .supercord-settings-dialog [class*="header"],
-html.supercord-glass-mode .supercord-settings-dialog [class*="footer"],
-html.supercord-glass-mode .supercord-settings-dialog [role="tabpanel"],
-html.supercord-glass-mode #supercord-settings-page {
-    background: transparent !important;
-    background-color: transparent !important;
-    background-image: none !important;
-}
+/* Transparency overrides live solely in buildGlassOverridesCss() (manager/renderer.js)
+   so they stay mounted last in <head> and never drift out of sync. */
 
 /* Extra polish when ClearVision-v7 stylesheet is active */
 html.supercord-clearvision-style [role="dialog"],
@@ -1890,4 +1480,1103 @@ html.platform-linux .supercord-alert-fixed {
 .supercord-alert-apply-btn:disabled {
     opacity: 0.6;
     cursor: default;
+}
+
+/* First-install underwater 3D welcome dialog (parity with SuperCord website) */
+dialog.sc-welcome-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    overflow: hidden !important;
+    scrollbar-width: none !important;
+    background-color: #020711;
+    color: #f4f9ff;
+    font-family: "SuperCordOutfit", "Plus Jakarta Sans", var(--font-primary, "gg sans", system-ui, sans-serif);
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 0.42s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+}
+
+dialog.sc-welcome-dialog::-webkit-scrollbar,
+dialog.sc-welcome-dialog *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.sc-welcome-ui {
+    overflow: hidden !important;
+}
+
+.sc-welcome-intro-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: block;
+    object-fit: cover;
+    background-color: #061c38;
+    image-rendering: auto;
+}
+
+dialog.sc-welcome-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.sc-welcome-dialog::backdrop {
+    background-color: rgba(2, 7, 17, 0);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.42s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+dialog.sc-welcome-dialog[open]:not([data-closing]) {
+    opacity: 1;
+}
+
+dialog.sc-welcome-dialog[open]:not([data-closing])::backdrop {
+    background-color: rgba(2, 7, 17, 0.92);
+}
+
+@starting-style {
+    dialog.sc-welcome-dialog[open]:not([data-closing]) {
+        opacity: 0;
+    }
+    dialog.sc-welcome-dialog[open]:not([data-closing])::backdrop {
+        background-color: rgba(2, 7, 17, 0);
+    }
+}
+
+.sc-welcome-dialog-fallback {
+    background:
+        radial-gradient(60% 50% at 50% 0%, rgba(14, 116, 210, 0.48), transparent 70%),
+        radial-gradient(90% 80% at 50% 55%, rgba(6, 36, 78, 0.9), #020711 100%);
+}
+
+.sc-welcome-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+}
+
+.sc-welcome-fallback-hero {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.sc-welcome-fallback-title {
+    margin: 0;
+    font-family: "SuperCordOutfit", var(--font-primary, "gg sans", sans-serif);
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #e6f6ff;
+    text-shadow: 0 8px 28px rgba(14, 165, 233, 0.45);
+}
+
+.sc-welcome-ui {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.sc-welcome-savyn-badge {
+    position: fixed;
+    left: 50%;
+    top: auto;
+    bottom: calc(50% - 34px);
+    transform: translate(-50%, 0);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    opacity: 0;
+    will-change: transform, opacity;
+}
+
+.sc-welcome-drop-ring {
+    width: clamp(96px, min(28vw, 20vh), 180px);
+    height: clamp(96px, min(28vw, 20vh), 180px);
+    border-radius: 50%;
+    padding: 4px;
+    background: linear-gradient(
+        155deg,
+        rgba(224, 247, 255, 0.85) 0%,
+        rgba(56, 189, 248, 0.42) 52%,
+        rgba(14, 116, 180, 0.65) 100%
+    );
+    box-shadow:
+        0 22px 44px rgba(1, 7, 18, 0.6),
+        inset 0 2px 5px rgba(255, 255, 255, 0.68);
+}
+
+.sc-welcome-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: block;
+    object-fit: cover;
+    background-color: #061c38;
+}
+
+.sc-welcome-creator-label {
+    font-family: "SuperCordOutfit", var(--font-primary, "gg sans", sans-serif);
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #a8d4f5;
+}
+
+.sc-welcome-cta-wrap {
+    position: fixed;
+    left: 50%;
+    top: auto;
+    bottom: clamp(28px, 6vh, 52px);
+    transform: translate(-50%, 14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+    text-align: center;
+    width: min(520px, calc(100vw - 32px));
+    padding: 0;
+}
+
+.sc-welcome-cta-wrap.is-ready {
+    pointer-events: auto;
+}
+
+.sc-welcome-tagline {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 500;
+    color: rgba(186, 224, 252, 0.88);
+    text-shadow: 0 2px 10px rgba(1, 7, 18, 0.72);
+    max-width: 44ch;
+}
+
+.sc-welcome-water-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 28px;
+    border-radius: 999px;
+    border: 1px solid rgba(175, 235, 255, 0.42);
+    background: rgba(12, 52, 92, 0.34);
+    color: #f4f9ff;
+    font-family: "SuperCordOutfit", var(--font-primary, "gg sans", sans-serif);
+    font-size: 0.98rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    backdrop-filter: blur(14px);
+    box-shadow:
+        0 18px 40px rgba(1, 7, 18, 0.52),
+        inset 0 1px 0 rgba(226, 248, 255, 0.45);
+    transition:
+        border-color 0.24s ease,
+        background-color 0.24s ease,
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sc-welcome-water-btn:hover {
+    border-color: rgba(210, 245, 255, 0.78);
+    background: rgba(18, 72, 124, 0.46);
+}
+
+.sc-welcome-water-btn:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 4px;
+}
+
+.sc-welcome-water-arrow {
+    color: #bae6fd;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .sc-welcome-water-btn:hover {
+        transform: translateY(-2px);
+    }
+    .sc-welcome-water-btn:hover .sc-welcome-water-arrow {
+        transform: translateX(4px);
+    }
+}
+
+.sc-welcome-skip-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 10;
+    pointer-events: auto;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(147, 211, 255, 0.24);
+    background-color: rgba(5, 24, 48, 0.44);
+    color: #83b2d9;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.sc-welcome-skip-btn:hover {
+    color: #f4f9ff;
+    border-color: rgba(186, 230, 253, 0.55);
+    background-color: rgba(9, 36, 70, 0.62);
+}
+
+.sc-welcome-skip-btn:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 3px;
+}
+
+@media (max-width: 560px) {
+    .sc-welcome-skip-btn {
+        top: 16px;
+        right: 16px;
+        bottom: auto;
+    }
+    .sc-welcome-water-btn {
+        padding: 12px 22px;
+        font-size: 0.92rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    dialog.sc-welcome-dialog,
+    dialog.sc-welcome-dialog::backdrop {
+        transition-duration: 0.12s;
+    }
+    .sc-welcome-plugin-card,
+    .sc-welcome-fallback-hero {
+        transition: none;
+    }
+}
+
+/* Welcome fallback shift when plugins showcase opens */
+.sc-welcome-plugins-open .sc-welcome-fallback-hero {
+    justify-content: flex-start;
+    padding-top: clamp(28px, 6vh, 56px);
+}
+
+/* Core plugins activation showcase (follows 3D arc out from behind "SuperCord") */
+.sc-welcome-plugins-stage {
+    position: fixed;
+    left: 50%;
+    top: 49%;
+    bottom: clamp(156px, calc(13.5vh + 62px), 192px);
+    transform: translateX(-50%);
+    width: min(1040px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    pointer-events: auto;
+    perspective: 1100px;
+    perspective-origin: 55% 28%;
+    overflow: visible;
+    z-index: 4;
+}
+
+.sc-welcome-plugins-stage[hidden] {
+    display: none !important;
+}
+
+.sc-welcome-plugins-stage.is-animating .sc-welcome-cards-grid {
+    overflow: visible !important;
+}
+
+.sc-welcome-skip-btn[hidden] {
+    display: none;
+}
+
+.sc-welcome-cards-grid {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-content: center;
+    gap: 12px;
+    padding: 8px 4px;
+    overflow-x: hidden !important;
+    overflow-y: auto;
+    scrollbar-width: none !important;
+    transform-style: preserve-3d;
+}
+
+@media (max-width: 780px) {
+    .sc-welcome-cards-grid {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+        margin: 0 auto;
+        align-content: start;
+        padding-top: 8px;
+    }
+}
+
+.sc-welcome-plugins-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 18px 16px;
+    text-align: center;
+    font-size: 0.92rem;
+    color: rgba(186, 224, 252, 0.85);
+}
+
+.sc-welcome-plugin-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 15px;
+    border-radius: 16px;
+    border: 1px solid rgba(165, 225, 255, 0.24);
+    background: linear-gradient(
+        155deg,
+        rgba(8, 34, 68, 0.72) 0%,
+        rgba(4, 18, 40, 0.82) 100%
+    );
+    backdrop-filter: blur(16px);
+    box-shadow:
+        0 14px 32px rgba(1, 7, 18, 0.55),
+        inset 0 1px 0 rgba(224, 247, 255, 0.24);
+    color: #eef7ff;
+    transform-origin: center center;
+    will-change: transform, opacity;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sc-welcome-plugin-card:hover {
+    border-color: rgba(190, 236, 255, 0.48);
+}
+
+.sc-welcome-plugin-card.is-active {
+    border-color: rgba(56, 189, 248, 0.65);
+    box-shadow:
+        0 16px 36px rgba(1, 7, 18, 0.58),
+        0 0 22px rgba(14, 165, 233, 0.22),
+        inset 0 1px 0 rgba(224, 247, 255, 0.34);
+}
+
+.sc-welcome-plugin-card[data-tone="purple"].is-active {
+    border-color: rgba(167, 139, 250, 0.65);
+    box-shadow:
+        0 16px 36px rgba(1, 7, 18, 0.58),
+        0 0 22px rgba(139, 92, 246, 0.22),
+        inset 0 1px 0 rgba(237, 233, 254, 0.3);
+}
+
+.sc-welcome-plugin-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.sc-welcome-plugin-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(125, 211, 252, 0.28);
+    color: #bae6fd;
+}
+
+.sc-welcome-plugin-icon.purple {
+    background: rgba(139, 92, 246, 0.2);
+    border-color: rgba(196, 181, 253, 0.32);
+    color: #ddd6fe;
+}
+
+.sc-welcome-plugin-namebox {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sc-welcome-plugin-name {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #f4f9ff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sc-welcome-plugin-ver {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: rgba(168, 212, 245, 0.8);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.sc-welcome-switch {
+    flex-shrink: 0;
+}
+
+.sc-welcome-switch:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 3px;
+}
+
+.sc-welcome-plugin-desc {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.42;
+    color: rgba(206, 232, 252, 0.88);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.sc-welcome-plugin-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 24px;
+    margin-top: auto;
+}
+
+.sc-welcome-plugin-status {
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: rgba(168, 212, 245, 0.86);
+}
+
+.sc-welcome-plugin-status[hidden] {
+    display: none;
+}
+
+.sc-welcome-plugin-status.is-ok {
+    color: #7dd3fc;
+}
+
+.sc-welcome-plugin-status.is-error {
+    color: #fda4af;
+}
+
+.sc-welcome-view-btn {
+    appearance: none;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(175, 235, 255, 0.36);
+    background: rgba(14, 72, 124, 0.36);
+    color: #e6f6ff;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.sc-welcome-view-btn[hidden] {
+    display: none;
+}
+
+.sc-welcome-view-btn:hover {
+    border-color: rgba(210, 245, 255, 0.72);
+    background: rgba(24, 96, 158, 0.52);
+}
+
+.sc-welcome-view-btn:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 2px;
+}
+
+.sc-welcome-finish-bar {
+    position: relative;
+    z-index: 6;
+    flex-shrink: 0;
+    display: flex;
+    justify-content: center;
+    padding-top: 2px;
+}
+
+.sc-welcome-cta-wrap[hidden],
+.sc-welcome-footer[hidden],
+.sc-welcome-savyn-badge[hidden] {
+    display: none !important;
+}
+
+.sc-welcome-plugins-open .sc-welcome-savyn-badge {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.sc-welcome-finish-btn {
+    padding: 11px 24px;
+    font-size: 0.92rem;
+}
+
+/* Native <dialog> video preview player opened from welcome card "Ver" button */
+dialog.sc-welcome-video-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #f4f9ff;
+    width: min(860px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100vh - 32px);
+    overflow: visible;
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: 0.24s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+dialog.sc-welcome-video-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.sc-welcome-video-dialog::backdrop {
+    background-color: rgba(2, 7, 17, 0);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    backdrop-filter: blur(0px);
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.24s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+dialog.sc-welcome-video-dialog[open] {
+    opacity: 1;
+}
+
+dialog.sc-welcome-video-dialog[open]::backdrop {
+    background-color: rgba(2, 7, 17, 0.78);
+    backdrop-filter: blur(8px);
+}
+
+@starting-style {
+    dialog.sc-welcome-video-dialog[open] {
+        opacity: 0;
+    }
+    dialog.sc-welcome-video-dialog[open]::backdrop {
+        background-color: rgba(2, 7, 17, 0);
+        backdrop-filter: blur(0px);
+    }
+}
+
+.sc-welcome-video-shell {
+    display: flex;
+    flex-direction: column;
+    border-radius: 18px;
+    border: 1px solid rgba(175, 235, 255, 0.28);
+    background: rgba(5, 20, 42, 0.94);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+}
+
+.sc-welcome-video-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(165, 225, 255, 0.14);
+}
+
+.sc-welcome-video-title {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #f4f9ff;
+}
+
+.sc-welcome-video-close {
+    appearance: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(175, 235, 255, 0.24);
+    background: rgba(14, 52, 92, 0.36);
+    color: #d6eeff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sc-welcome-video-close:hover {
+    border-color: rgba(210, 245, 255, 0.65);
+    background: rgba(24, 82, 136, 0.56);
+    color: #ffffff;
+}
+
+.sc-welcome-video-close:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 2px;
+}
+
+.sc-welcome-video-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #020711;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sc-welcome-video-el {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.sc-welcome-video-error {
+    margin: 0;
+    padding: 20px;
+    font-size: 0.9rem;
+    color: rgba(206, 232, 252, 0.85);
+    text-align: center;
+}
+
+/* Generic plugin icon badge (used in catalog, settings, modal, and welcome cards) */
+.supercord-plugin-icon-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(56, 139, 253, 0.14);
+    border: 1px solid rgba(96, 165, 250, 0.3);
+    color: #93c5fd;
+    overflow: hidden;
+}
+
+.supercord-plugin-icon-badge.has-custom-icon,
+.sc-welcome-plugin-icon.has-custom-icon {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(147, 211, 255, 0.24);
+    padding: 2px;
+}
+
+.supercord-plugin-icon-modal {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+}
+
+.supercord-plugin-icon-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+/* 3D pointer-tracking tilt & subtle glare on plugin cards */
+.sc-tilt-card {
+    position: relative;
+    --sc-tilt-x: 0deg;
+    --sc-tilt-y: 0deg;
+    --sc-tilt-z: 0px;
+    --sc-glare-x: 50%;
+    --sc-glare-y: 50%;
+    --sc-tilt-active: 0;
+    transform: perspective(900px) rotateX(var(--sc-tilt-x)) rotateY(var(--sc-tilt-y)) translateZ(var(--sc-tilt-z));
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    transform-style: preserve-3d;
+}
+
+.sc-tilt-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+        circle at var(--sc-glare-x) var(--sc-glare-y),
+        rgba(200, 238, 255, 0.16) 0%,
+        rgba(200, 238, 255, 0) 58%
+    );
+    opacity: var(--sc-tilt-active);
+    transition: opacity 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sc-tilt-card {
+        transform: none;
+    }
+    .sc-tilt-card::after {
+        display: none;
+    }
+}
+
+/* Welcome tagline directly beneath 3D "SuperCord" letters */
+.sc-welcome-tagline-mid {
+    position: fixed;
+    left: 50%;
+    top: 64%;
+    transform: translate(-50%, 0);
+    transform-origin: center top;
+    margin: 0;
+    max-width: min(46ch, calc(100vw - 36px));
+    text-align: center;
+    font-size: clamp(0.88rem, 1.5vw, 1rem);
+    font-weight: 500;
+    color: rgba(196, 228, 252, 0.92);
+    text-shadow: 0 2px 12px rgba(1, 7, 18, 0.78);
+    pointer-events: none;
+    opacity: 0;
+    will-change: top, transform, opacity;
+}
+
+.sc-welcome-tagline-mid[hidden] {
+    display: none;
+}
+
+/* Raise CTA button comfortably above the bottom-left footer */
+.sc-welcome-cta-wrap {
+    bottom: clamp(92px, 13.5vh, 128px);
+}
+
+/* Bottom-left creator footer matching docs/styles.css */
+.sc-welcome-footer {
+    position: fixed;
+    left: clamp(16px, 3vw, 28px);
+    right: clamp(92px, 12vw, 128px);
+    bottom: clamp(14px, 2.5vh, 22px);
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0;
+}
+
+.sc-welcome-footer[hidden] {
+    display: none;
+}
+
+.sc-welcome-sig {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 580px;
+    pointer-events: auto;
+}
+
+.sc-welcome-footer-avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    padding: 2.5px;
+    flex-shrink: 0;
+    display: block;
+    background: linear-gradient(
+        155deg,
+        rgba(224, 247, 255, 0.86) 0%,
+        rgba(56, 189, 248, 0.44) 55%,
+        rgba(14, 116, 180, 0.7) 100%
+    );
+    box-shadow: 0 10px 24px rgba(1, 7, 18, 0.58);
+}
+
+.sc-welcome-footer-avatar:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 3px;
+}
+
+.sc-welcome-footer-avatar-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: block;
+    object-fit: cover;
+    background: #061c38;
+}
+
+.sc-welcome-sig-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.sc-welcome-sig-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.sc-welcome-sig-head strong {
+    font-family: "SuperCordOutfit", var(--font-primary, "gg sans", sans-serif);
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #f4f9ff;
+}
+
+.sc-welcome-sig-head span {
+    font-size: 0.76rem;
+    color: rgba(160, 204, 240, 0.78);
+}
+
+.sc-welcome-manifesto-box {
+    display: grid;
+}
+
+.sc-welcome-manifesto-ghost,
+.sc-welcome-manifesto-live {
+    grid-area: 1 / 1;
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.44;
+    color: rgba(208, 234, 255, 0.88);
+    text-shadow: 0 1px 8px rgba(1, 7, 18, 0.72);
+}
+
+.sc-welcome-manifesto-ghost {
+    visibility: hidden;
+    user-select: none;
+    pointer-events: none;
+}
+
+.sc-welcome-manifesto-live.is-typing::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 0.95em;
+    margin-left: 2px;
+    vertical-align: -0.14em;
+    background-color: #7dd3fc;
+    animation: scCaretBlink 0.78s steps(2, start) infinite;
+}
+
+@keyframes scCaretBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+}
+
+@media (max-width: 560px) {
+    .sc-welcome-footer {
+        right: 16px;
+    }
+    .sc-welcome-cta-wrap {
+        bottom: clamp(134px, 21vh, 180px);
+    }
+    .sc-welcome-plugins-stage {
+        bottom: clamp(198px, calc(21vh + 62px), 244px);
+    }
+    .sc-welcome-footer-avatar {
+        width: 44px;
+        height: 44px;
+    }
+    .sc-welcome-manifesto-ghost,
+    .sc-welcome-manifesto-live {
+        font-size: 0.74rem;
+    }
+}
+
+/* Custom Discord Home Icon switcher in SuperCord Settings */
+.supercord-hi-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 0 6px;
+}
+
+.supercord-hi-chip {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 11px 6px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(18, 22, 32, 0.56);
+    color: var(--text-normal, #dbdee1);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+
+.supercord-hi-chip:hover {
+    border-color: rgba(125, 211, 252, 0.45);
+    background: rgba(24, 34, 52, 0.72);
+}
+
+.supercord-hi-chip.is-selected {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.18);
+    color: #ffffff;
+}
+
+.supercord-hi-chip:focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 2px;
+}
+
+/* Live Discord Home button override (immune to ClearVision/theme path-hiding & bg rules) */
+.sc-home-icon-host,
+.sc-home-icon-host[data-sc-home-style],
+[class*="wrapper_"]:hover > .sc-home-icon-host[data-sc-home-style],
+[class*="wrapper_"][class*="selected_"] > .sc-home-icon-host[data-sc-home-style],
+[class*="wrapper_"] .sc-home-icon-host[data-sc-home-style] {
+    position: relative !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    overflow: hidden !important;
+}
+
+.sc-home-icon-host > svg:not(.sc-home-icon-layer),
+.sc-home-icon-host > [class*="wrapper_"] > svg:not(.sc-home-icon-layer) {
+    opacity: 0 !important;
+    background: none !important;
+    background-image: none !important;
+    pointer-events: none !important;
+}
+
+.sc-home-icon-layer:not(.sc-hi-preview) {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: none !important;
+    background-image: none !important;
+    pointer-events: none !important;
+    display: block !important;
+    opacity: 1 !important;
+    z-index: 2 !important;
+}
+
+.sc-home-icon-layer path,
+.sc-home-icon-layer rect,
+.sc-home-icon-layer circle,
+.sc-home-icon-layer ellipse,
+.sc-home-icon-layer polygon,
+.sc-home-icon-layer g {
+    display: inline !important;
+    visibility: visible !important;
+}
+
+.sc-hi-preview {
+    display: block;
+    flex-shrink: 0;
+    border-radius: 9px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .sc-home-icon-layer.is-animated .sc-hi-wave {
+        animation: scHiWave 3.2s linear infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-sheen {
+        transform-box: view-box;
+        transform-origin: 24px 24px;
+        animation: scHiSheen 3.8s ease-in-out infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-aura {
+        transform-origin: 24px 24px;
+        animation: scHiAura 2.6s ease-in-out infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-spark.s1 {
+        transform-origin: 11px 11px;
+        animation: scHiTwinkle 2.1s ease-in-out infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-spark.s2 {
+        transform-origin: 37px 13px;
+        animation: scHiTwinkle 2.5s ease-in-out 0.6s infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-spark.s3 {
+        transform-origin: 35px 36px;
+        animation: scHiTwinkle 2.9s ease-in-out 1.2s infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-bubble.b1 {
+        animation: scHiBubble 3.4s ease-in-out infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-bubble.b2 {
+        animation: scHiBubble 2.9s ease-in-out 0.9s infinite;
+    }
+    .sc-home-icon-layer.is-animated .sc-hi-bubble.b3 {
+        animation: scHiBubble 3.8s ease-in-out 1.5s infinite;
+    }
+}
+
+@keyframes scHiWave {
+    from { transform: translateX(0); }
+    to { transform: translateX(-24px); }
+}
+
+@keyframes scHiSheen {
+    0%, 100% { transform: translateX(-20px) rotate(22deg); opacity: 0; }
+    20% { opacity: 0.7; }
+    55% { transform: translateX(62px) rotate(22deg); opacity: 0.7; }
+    65% { opacity: 0; }
+}
+
+@keyframes scHiAura {
+    0%, 100% { transform: scale(0.88); opacity: 0.35; }
+    50% { transform: scale(1.16); opacity: 0.78; }
+}
+
+@keyframes scHiTwinkle {
+    0%, 100% { transform: scale(0.35); opacity: 0.18; }
+    50% { transform: scale(1.18); opacity: 1; }
+}
+
+@keyframes scHiBubble {
+    0% { transform: translateY(4px); opacity: 0; }
+    25% { opacity: 0.85; }
+    80% { opacity: 0.65; }
+    100% { transform: translateY(-14px); opacity: 0; }
 }

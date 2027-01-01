@@ -17,6 +17,8 @@
     const NAV_ITEM_ID = "supercord-settings-nav-item";
     const SETTINGS_PAGE_ID = "supercord-settings-page";
     const MODAL_ID = "supercord-info-modal";
+    const CONFIRM_MODAL_ID = "supercord-confirm-modal";
+    const WELCOME_DIALOG_ID = "supercord-welcome-dialog";
     const TOAST_ID = "supercord-update-toast";
     const REC_NOTICE_ID = "supercord-rec-notice";
     const ALERT_BTN_ID = "supercord-topbar-alert";
@@ -26,9 +28,14 @@
     const DISMISSED_ALERTS_KEY = "supercord_dismissed_alerts";
     const AUTHOR_NAME = "Savin";
     const AUTHOR_GITHUB_URL = "https://github.com/MVP-Savyn";
-    const AUTHOR_AVATAR_URL = "https://github.com/MVP-Savyn.png?size=64";
+    const AUTHOR_AVATAR_URL = "https://github.com/MVP-Savyn.png?size=400";
     const SUPERCORD_REPO_URL = "https://github.com/MVP-Savyn/SuperCord";
     const TOAST_DURATION_MS = 10_000;
+    const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
+    const SETTINGS_MAX_PREVIEW_PLUGINS = 3;
+    const HOME_ICON_LAYER_CLASS = "sc-home-icon-layer";
+    const HOME_ICON_HOST_CLASS = "sc-home-icon-host";
+    const HOME_ICON_STYLES = ["water", "gold", "darkmagic", "crystal", "ocean"];
 
     const LANGS = [
         { code: "es", label: "Español" },
@@ -60,6 +67,9 @@
             updateTip: "Actualizar",
             uninstallTip: "Desinstalar",
             confirmUninstall: (name) => `¿Desinstalar ${name}?`,
+            confirmUninstallTitle: "Confirmar desinstalación",
+            cancelBtn: "Cancelar",
+            confirmBtn: "Desinstalar",
             cardTip: "Clic para ver descripción y ventajas",
             closeTip: "Cerrar (Esc)",
             authorTip: "Ver perfil de Savin en GitHub",
@@ -76,6 +86,9 @@
             toastRestartTitle: "Actualizaciones instaladas",
             toastRestartDesc: "Haz clic para reiniciar Discord y aplicarlas",
             toastErrorTitle: "Error al actualizar",
+            toastPartialRestartNote: "El resto ya está listo: reinicia Discord para aplicarlo.",
+            externalToggleWarn: "Plugin externo: actívalo o desactívalo desde Vencord/Equicord.",
+            toggleErr: "No se pudo guardar el estado del plugin.",
             winBtnTip: "Ventana y transparencia",
             winModalTitle: "Ventana y transparencia",
             winModalSubtitle: "Transparencia real sobre los fondos de Discord (texto e iconos siempre nítidos) sin romper Snap ni bordes.",
@@ -112,13 +125,45 @@
             settingsRestartDiscordBtn: "Reiniciar Discord",
             settingsOpenPluginsBtn: "Ir a Plugins",
             settingsTabBtnTip: "Abrir ajustes de SuperCord",
+            settingsPluginsTitle: "Plugins",
+            settingsViewAllPlugins: "Ver todos los plugins",
+            settingsMorePluginsCount: (n) => `+${n} más`,
             alertTip: "Acciones recomendadas",
             alertDismissTip: "Ocultar estas alertas",
             alertApplyBtn: "Aplicar",
             alertApplyingBtn: "...",
             recUseSuperCordTrans: "Usar transparencia de SuperCord",
             recExitSafeMode: "Salir del modo seguro",
-            recUpdatesAvail: (n) => `${n} actualización${n === 1 ? "" : "es"}`
+            recUpdatesAvail: (n) => `${n} actualización${n === 1 ? "" : "es"}`,
+            welcomeCreatorLabel: "creador:",
+            welcomeTagline: "Las mejoras que Discord necesita para ser perfecto.",
+            welcomeCtaBtn: "Activar plugins principales",
+            welcomeSkipBtn: "Saltar",
+            welcomeAria: "Bienvenida a SuperCord",
+            welcomeViewBtn: "Ver",
+            welcomeViewTip: "Ver vídeo de demostración",
+            welcomeInstalling: "Instalando...",
+            welcomeInstalledRestart: "Listo al reiniciar",
+            welcomeDoneBtn: "Configurar",
+            welcomeRestartBtn: "Configurar",
+            welcomeLoadingPlugins: "Cargando plugins...",
+            welcomeNoPlugins: "No se encontraron plugins disponibles.",
+            welcomeVideoClose: "Cerrar vídeo",
+            welcomeVideoError: "No se pudo cargar el vídeo de demostración.",
+            welcomeActivateTip: (name) => `Activar ${name}`,
+            welcomeDeactivateTip: (name) => `Desactivar ${name}`,
+            welcomeFooterManifesto: "SuperCord está hecho para mejorar Discord enormemente sin abusar de sus APIs, por lo que tiene incluso menos riesgo que los propios plugins de vencord como \"fake nitro\". ¡Disfrútalo!",
+            homeIconToggleTitle: "Cambiar icono de Discord",
+            homeIconToggleDesc: "Reemplaza el icono superior izquierdo de Discord por un icono estilizado de SuperCord.",
+            homeIconAnimateTitle: "Animar icono",
+            homeIconAnimateDesc: "Añade efectos sutiles según el estilo (olas 2D en agua, brillos en dorado, pulso arcano en magia oscura, etc.).",
+            homeIconStyles: {
+                water: "Agua",
+                gold: "Dorado",
+                darkmagic: "Magia oscura",
+                crystal: "Cristal",
+                ocean: "Océano"
+            }
         },
         en: {
             installed: (n) => `${n} installed`,
@@ -142,6 +187,9 @@
             updateTip: "Update",
             uninstallTip: "Uninstall",
             confirmUninstall: (name) => `Uninstall ${name}?`,
+            confirmUninstallTitle: "Confirm uninstall",
+            cancelBtn: "Cancel",
+            confirmBtn: "Uninstall",
             cardTip: "Click to view description & advantages",
             closeTip: "Close (Esc)",
             authorTip: "View Savin's GitHub profile",
@@ -158,6 +206,9 @@
             toastRestartTitle: "Updates installed",
             toastRestartDesc: "Click to restart Discord and apply them",
             toastErrorTitle: "Update error",
+            toastPartialRestartNote: "Other updates are ready: restart Discord to apply them.",
+            externalToggleWarn: "External plugin: toggle it from Vencord/Equicord.",
+            toggleErr: "Could not save plugin toggle state.",
             winBtnTip: "Window & transparency",
             winModalTitle: "Window & transparency",
             winModalSubtitle: "Real transparency on Discord backgrounds (text and icons stay sharp) without breaking Snap or borders.",
@@ -194,13 +245,45 @@
             settingsRestartDiscordBtn: "Restart Discord",
             settingsOpenPluginsBtn: "Go to Plugins",
             settingsTabBtnTip: "Open SuperCord settings",
+            settingsPluginsTitle: "Plugins",
+            settingsViewAllPlugins: "View all plugins",
+            settingsMorePluginsCount: (n) => `+${n} more`,
             alertTip: "Recommended actions",
             alertDismissTip: "Hide these alerts",
             alertApplyBtn: "Apply",
             alertApplyingBtn: "...",
             recUseSuperCordTrans: "Use SuperCord transparency",
             recExitSafeMode: "Exit safe mode",
-            recUpdatesAvail: (n) => `${n} update${n === 1 ? "" : "s"}`
+            recUpdatesAvail: (n) => `${n} update${n === 1 ? "" : "s"}`,
+            welcomeCreatorLabel: "creator:",
+            welcomeTagline: "The upgrades Discord needs to be perfect.",
+            welcomeCtaBtn: "Enable core plugins",
+            welcomeSkipBtn: "Skip",
+            welcomeAria: "Welcome to SuperCord",
+            welcomeViewBtn: "Watch",
+            welcomeViewTip: "Watch preview video",
+            welcomeInstalling: "Installing...",
+            welcomeInstalledRestart: "Ready on restart",
+            welcomeDoneBtn: "Configure",
+            welcomeRestartBtn: "Configure",
+            welcomeLoadingPlugins: "Loading plugins...",
+            welcomeNoPlugins: "No plugins available right now.",
+            welcomeVideoClose: "Close video",
+            welcomeVideoError: "Could not load the preview video.",
+            welcomeActivateTip: (name) => `Enable ${name}`,
+            welcomeDeactivateTip: (name) => `Disable ${name}`,
+            welcomeFooterManifesto: "SuperCord is built to massively upgrade Discord without abusing its APIs, making it even lower risk than Vencord's own plugins like \"fake nitro\". Enjoy!",
+            homeIconToggleTitle: "Replace Discord home icon",
+            homeIconToggleDesc: "Replaces Discord's top-left home icon with a stylized SuperCord icon.",
+            homeIconAnimateTitle: "Animate icon",
+            homeIconAnimateDesc: "Adds subtle style effects (2D waves on water, twinkling sparkles on gold, arcane pulse on dark magic, etc.).",
+            homeIconStyles: {
+                water: "Water",
+                gold: "Gold",
+                darkmagic: "Dark magic",
+                crystal: "Crystal",
+                ocean: "Ocean"
+            }
         },
         pt: {
             installed: (n) => `${n} instalado${n === 1 ? "" : "s"}`,
@@ -224,6 +307,9 @@
             updateTip: "Atualizar",
             uninstallTip: "Desinstalar",
             confirmUninstall: (name) => `Desinstalar ${name}?`,
+            confirmUninstallTitle: "Confirmar desinstalação",
+            cancelBtn: "Cancelar",
+            confirmBtn: "Desinstalar",
             cardTip: "Clique para ver descrição e vantagens",
             closeTip: "Fechar (Esc)",
             authorTip: "Ver perfil de Savin no GitHub",
@@ -240,6 +326,9 @@
             toastRestartTitle: "Atualizações instaladas",
             toastRestartDesc: "Clique para reiniciar o Discord e aplicar",
             toastErrorTitle: "Erro ao atualizar",
+            toastPartialRestartNote: "As outras atualizações estão prontas: reinicie o Discord.",
+            externalToggleWarn: "Plugin externo: ative ou desative pelo Vencord/Equicord.",
+            toggleErr: "Não foi possível guardar o estado do plugin.",
             winBtnTip: "Janela e transparência",
             winModalTitle: "Janela e transparência",
             winModalSubtitle: "Transparência real nos fundos do Discord (texto e ícones sempre nítidos) sem partir Snap ou bordas.",
@@ -276,13 +365,45 @@
             settingsRestartDiscordBtn: "Reiniciar Discord",
             settingsOpenPluginsBtn: "Ir para Plugins",
             settingsTabBtnTip: "Abrir definições do SuperCord",
+            settingsPluginsTitle: "Plugins",
+            settingsViewAllPlugins: "Ver todos os plugins",
+            settingsMorePluginsCount: (n) => `+${n} mais`,
             alertTip: "Ações recomendadas",
             alertDismissTip: "Ocultar estes alertas",
             alertApplyBtn: "Aplicar",
             alertApplyingBtn: "...",
             recUseSuperCordTrans: "Usar transparência do SuperCord",
             recExitSafeMode: "Sair do modo seguro",
-            recUpdatesAvail: (n) => `${n} atualizaç${n === 1 ? "ão" : "ões"}`
+            recUpdatesAvail: (n) => `${n} atualizaç${n === 1 ? "ão" : "ões"}`,
+            welcomeCreatorLabel: "criador:",
+            welcomeTagline: "As melhorias que o Discord precisa para ser perfeito.",
+            welcomeCtaBtn: "Ativar plugins principais",
+            welcomeSkipBtn: "Pular",
+            welcomeAria: "Boas-vindas ao SuperCord",
+            welcomeViewBtn: "Ver",
+            welcomeViewTip: "Ver vídeo de demonstração",
+            welcomeInstalling: "Instalando...",
+            welcomeInstalledRestart: "Pronto ao reiniciar",
+            welcomeDoneBtn: "Configurar",
+            welcomeRestartBtn: "Configurar",
+            welcomeLoadingPlugins: "Carregando plugins...",
+            welcomeNoPlugins: "Nenhum plugin disponível no momento.",
+            welcomeVideoClose: "Fechar vídeo",
+            welcomeVideoError: "Não foi possível carregar o vídeo de demonstração.",
+            welcomeActivateTip: (name) => `Ativar ${name}`,
+            welcomeDeactivateTip: (name) => `Desativar ${name}`,
+            welcomeFooterManifesto: "O SuperCord foi feito para melhorar muito o Discord sem abusar das suas APIs, tendo ainda menos risco do que plugins do próprio Vencord como \"fake nitro\". Aproveite!",
+            homeIconToggleTitle: "Trocar ícone do Discord",
+            homeIconToggleDesc: "Substitui o ícone superior esquerdo do Discord por um ícone estilizado do SuperCord.",
+            homeIconAnimateTitle: "Animar ícone",
+            homeIconAnimateDesc: "Adiciona efeitos sutis conforme o estilo (ondas 2D em água, brilhos em dourado, pulso arcano em magia negra, etc.).",
+            homeIconStyles: {
+                water: "Água",
+                gold: "Dourado",
+                darkmagic: "Magia negra",
+                crystal: "Cristal",
+                ocean: "Oceano"
+            }
         },
         fr: {
             installed: (n) => `${n} installé${n === 1 ? "" : "s"}`,
@@ -306,6 +427,9 @@
             updateTip: "Mettre à jour",
             uninstallTip: "Désinstaller",
             confirmUninstall: (name) => `Désinstaller ${name} ?`,
+            confirmUninstallTitle: "Confirmer la désinstallation",
+            cancelBtn: "Annuler",
+            confirmBtn: "Désinstaller",
             cardTip: "Cliquez pour voir la description et les avantages",
             closeTip: "Fermer (Échap)",
             authorTip: "Voir le profil GitHub de Savin",
@@ -322,6 +446,9 @@
             toastRestartTitle: "Mises à jour installées",
             toastRestartDesc: "Cliquez pour redémarrer Discord et appliquer",
             toastErrorTitle: "Erreur de mise à jour",
+            toastPartialRestartNote: "Les autres mises à jour sont prêtes : redémarrez Discord.",
+            externalToggleWarn: "Plugin externe : activez-le depuis Vencord/Equicord.",
+            toggleErr: "Impossible d'enregistrer l'état du plugin.",
             winBtnTip: "Fenêtre et transparence",
             winModalTitle: "Fenêtre et transparence",
             winModalSubtitle: "Vraie transparence des fonds de Discord (texte et icônes toujours nets) sans casser Snap ni les bordures.",
@@ -358,13 +485,45 @@
             settingsRestartDiscordBtn: "Redémarrer Discord",
             settingsOpenPluginsBtn: "Aller aux Plugins",
             settingsTabBtnTip: "Ouvrir les paramètres SuperCord",
+            settingsPluginsTitle: "Plugins",
+            settingsViewAllPlugins: "Voir tous les plugins",
+            settingsMorePluginsCount: (n) => `+${n} de plus`,
             alertTip: "Actions recommandées",
             alertDismissTip: "Masquer ces alertes",
             alertApplyBtn: "Appliquer",
             alertApplyingBtn: "...",
             recUseSuperCordTrans: "Utiliser la transparence SuperCord",
             recExitSafeMode: "Quitter le mode sans échec",
-            recUpdatesAvail: (n) => `${n} mise${n === 1 ? "" : "s"} à jour`
+            recUpdatesAvail: (n) => `${n} mise${n === 1 ? "" : "s"} à jour`,
+            welcomeCreatorLabel: "créateur :",
+            welcomeTagline: "Les améliorations dont Discord a besoin pour être parfait.",
+            welcomeCtaBtn: "Activer les plugins principaux",
+            welcomeSkipBtn: "Passer",
+            welcomeAria: "Bienvenue sur SuperCord",
+            welcomeViewBtn: "Voir",
+            welcomeViewTip: "Voir la vidéo de démonstration",
+            welcomeInstalling: "Installation...",
+            welcomeInstalledRestart: "Prêt au redémarrage",
+            welcomeDoneBtn: "Configurer",
+            welcomeRestartBtn: "Configurer",
+            welcomeLoadingPlugins: "Chargement des plugins...",
+            welcomeNoPlugins: "Aucun plugin disponible pour le moment.",
+            welcomeVideoClose: "Fermer la vidéo",
+            welcomeVideoError: "Impossible de charger la vidéo de démonstration.",
+            welcomeActivateTip: (name) => `Activer ${name}`,
+            welcomeDeactivateTip: (name) => `Désactiver ${name}`,
+            welcomeFooterManifesto: "SuperCord est conçu pour améliorer énormément Discord sans abuser de ses API, avec encore moins de risque que les plugins intégrés de Vencord comme \"fake nitro\". Profitez-en !",
+            homeIconToggleTitle: "Changer l'icône de Discord",
+            homeIconToggleDesc: "Remplace l'icône en haut à gauche de Discord par une icône SuperCord stylisée.",
+            homeIconAnimateTitle: "Animer l'icône",
+            homeIconAnimateDesc: "Ajoute des effets subtils selon le style (vagues 2D sur l'eau, éclats dorés, aura arcane sur magie noire, etc.).",
+            homeIconStyles: {
+                water: "Eau",
+                gold: "Doré",
+                darkmagic: "Magie noire",
+                crystal: "Cristal",
+                ocean: "Océan"
+            }
         }
     };
 
@@ -531,21 +690,25 @@
     }
 
     const bootstrap = window.__SUPERCORD_BOOTSTRAP__ || {
-        version: "0.2.1",
+        version: "0.2.2",
         safeModeActive: false,
         safeModeCount: 0,
+        welcomeShown: true,
         loadedPlugins: []
     };
 
     const uiState = {
-        version: bootstrap.version || "0.2.1",
+        version: bootstrap.version || "0.2.2",
         lang: detectInitialLang(),
         safeModeActive: Boolean(bootstrap.safeModeActive),
+        welcomeShown: Boolean(bootstrap.welcomeShown),
         plugins: (bootstrap.loadedPlugins || []).map(p => ({
             id: p.id,
             name: p.name || p.id,
             aliases: [p.id, p.name].filter(Boolean),
             description: p.description || "",
+            i18n: (p.i18n && typeof p.i18n === "object" && !Array.isArray(p.i18n)) ? p.i18n : null,
+            icon: (typeof p.icon === "string" && (/^data:image\//i.test(p.icon) || /^https:\/\//i.test(p.icon))) ? p.icon : null,
             fullName: p.repo || null,
             url: p.repo ? `https://github.com/${p.repo}` : null,
             pagesUrl: p.repo
@@ -561,13 +724,14 @@
             enabled: p.enabled !== false,
             loaded: true,
             lastError: p.lastError || null
-        })),
+        })).sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id), undefined, { sensitivity: "base" })),
         checking: false,
         updatingAll: false,
         autoUpdate: false,
         homeUrl: SUPERCORD_REPO_URL,
         selfUpdate: { hasUpdate: false, latestVersion: null, pagesUrl: SUPERCORD_REPO_URL },
         autoUpdatedThisRun: false,
+        lastUpdateErrors: [],
         pendingRestart: false,
         busyPlugins: {},
         pluginErrors: {},
@@ -588,7 +752,12 @@
                     blurEnabled: typeof bw.blurEnabled === "boolean" ? bw.blurEnabled : (legacyMode === "acrylic" || legacyMode === "mica" || legacyMode === "tabbed"),
                     blurPx: typeof bw.blurPx === "number" ? bw.blurPx : 14,
                     clearVisionStyle: Boolean(bw.clearVisionStyle),
-                    preventStartMinimized: bw.preventStartMinimized !== false
+                    preventStartMinimized: bw.preventStartMinimized !== false,
+                    homeIconEnabled: Boolean(bw.homeIconEnabled),
+                    homeIconStyle: HOME_ICON_STYLES.includes(String(bw.homeIconStyle || "").toLowerCase())
+                        ? String(bw.homeIconStyle).toLowerCase()
+                        : "water",
+                    homeIconAnimate: Boolean(bw.homeIconAnimate)
                 };
             }
             return {
@@ -598,7 +767,10 @@
                 blurEnabled: false,
                 blurPx: 14,
                 clearVisionStyle: false,
-                preventStartMinimized: true
+                preventStartMinimized: true,
+                homeIconEnabled: false,
+                homeIconStyle: "water",
+                homeIconAnimate: false
             };
         })()
     };
@@ -711,9 +883,14 @@ html [class*="guilds_"] [class*="tree_"],
 html [class*="sidebar_"],
 html [class*="sidebar_"]::before,
 html [class*="sidebar_"]::after,
+html [class*="sidebar_"] > div,
+html [class*="sidebar_"] [class*="container_"],
+html [class*="sidebar_"] [class*="scroller_"],
+html [class*="sidebar_"] [class*="scrollerBase_"],
 html [class*="sidebarList_"],
 html [class*="sidebarList_"]::before,
 html [class*="sidebarList_"]::after,
+html [class*="sidebarList_"] > div,
 html [class*="sidebarList_"] nav,
 html [class*="sidebarList_"] [class*="container_"],
 html [class*="sidebarList_"] [class*="scroller_"],
@@ -736,7 +913,9 @@ html [class*="sidebar_"] > [class*="backdrop_"],
 html [class*="sidebar_"] > [class*="overlay_"],
 html [class*="sidebar_"] > [class*="scrim_"],
 html [class*="chat_"],
+html [class*="chat_"] > [class*="content_"],
 html [class*="chatContent_"],
+html [class*="chatContent_"] > main,
 html [class*="channelChatWrapper_"],
 html [class*="channelCallWrapper_"],
 html [class*="channelCallWrapper_"]::before,
@@ -1225,7 +1404,11 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
     let rafPending = false;
     let hasFetchedInitialState = false;
     let activeEscHandler = null;
+    let activeConfirmEscHandler = null;
     let activeModalPlugin = null;
+    let avatarSrc = AUTHOR_AVATAR_URL;
+    let avatarFetchStarted = false;
+    const previewProbeCache = new Map();
     let superCordTabActive = false;
     let lastWinStatusMsg = "";
     let lastShownToastKey = "";
@@ -1236,6 +1419,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
     let alertApplyingIds = new Set();
     let alertOutsideHandler = null;
     let alertEscHandler = null;
+    let welcomeLaunched = false;
 
     function tr() {
         return UI_STRINGS[uiState.lang] || UI_STRINGS.es;
@@ -1246,6 +1430,26 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
     }
 
     function getLocalizedCopy(plugin) {
+        const remoteI18n = (plugin?.i18n && typeof plugin.i18n === "object" && !Array.isArray(plugin.i18n))
+            ? plugin.i18n
+            : null;
+        if (remoteI18n) {
+            const picked = remoteI18n[uiState.lang] ||
+                remoteI18n.es ||
+                remoteI18n.en ||
+                Object.values(remoteI18n).find(v => v && typeof v === "object");
+            if (picked && (picked.short || picked.summary || (Array.isArray(picked.advantages) && picked.advantages.length))) {
+                const summary = String(picked.summary || picked.short || plugin.description || "Plugin de SuperCord.");
+                const short = String(picked.short || picked.summary || plugin.description || "Plugin de SuperCord.");
+                return {
+                    short,
+                    summary,
+                    advantages: Array.isArray(picked.advantages) ? picked.advantages.filter(x => typeof x === "string" && x.trim()) : [],
+                    disclaimer: typeof picked.disclaimer === "string" && picked.disclaimer.trim() ? picked.disclaimer : null,
+                    tech: plugin.description && plugin.description !== summary ? plugin.description : null
+                };
+            }
+        }
         const key = normKey(plugin.id);
         const entry = PLUGIN_COPY[key];
         if (!entry) {
@@ -1253,6 +1457,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
                 short: String(plugin.description || "Plugin de SuperCord."),
                 summary: String(plugin.description || "Plugin de SuperCord."),
                 advantages: [],
+                disclaimer: null,
                 tech: null
             };
         }
@@ -1264,6 +1469,21 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
             disclaimer: loc.disclaimer || null,
             tech: plugin.description && plugin.description !== loc.summary ? plugin.description : null
         };
+    }
+
+    function ensureCachedAvatar() {
+        if (avatarFetchStarted) return;
+        const bridge = getNativeBridge();
+        if (!bridge?.getAvatar) return;
+        avatarFetchStarted = true;
+        bridge.getAvatar().then((res) => {
+            if (res?.ok && typeof res.dataUrl === "string" && res.dataUrl.startsWith("data:image/")) {
+                avatarSrc = res.dataUrl;
+                document.querySelectorAll(".supercord-avatar, .supercord-dc-avatar, .supercord-nav-avatar, .sc-welcome-footer-avatar-img, .sc-welcome-intro-avatar").forEach(img => {
+                    if (img.getAttribute("src") !== avatarSrc) img.src = avatarSrc;
+                });
+            }
+        }).catch(() => {});
     }
 
     function getPluginKeys(plugin) {
@@ -1397,10 +1617,12 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         if (!root || !plugin) return null;
         const targetKeys = getPluginKeys(plugin);
         const section = document.getElementById(SECTION_ID);
+        const settingsPage = document.getElementById(SETTINGS_PAGE_ID);
 
         const candidates = root.querySelectorAll("h1, h2, h3, h4, h5, span, div");
         for (const el of candidates) {
             if (section && section.contains(el)) continue;
+            if (settingsPage && settingsPage.contains(el)) continue;
             if (el.children.length > 0) continue;
             const txtKey = normKey((el.textContent || "").trim());
             if (!txtKey || !targetKeys.has(txtKey)) continue;
@@ -1508,6 +1730,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         }
 
         // Verify/sync Vencord's reactive Settings store so the state always persists
+        let syncedVencordStore = false;
         try {
             const targetKey = vcKey || plugin.id;
             if (s?.plugins && targetKey) {
@@ -1519,6 +1742,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
                         s.plugins[targetKey] = { enabled: nextEnabled };
                     }
                 }
+                syncedVencordStore = true;
             }
         } catch (err) {
             console.warn("[SuperCord] Failed syncing Vencord plugin setting:", err);
@@ -1532,7 +1756,25 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
 
         const bridge = getNativeBridge();
         if (bridge?.togglePlugin) {
-            bridge.togglePlugin(plugin.id, nextEnabled).catch(() => {});
+            const t = tr();
+            bridge.togglePlugin(plugin.id, nextEnabled).then((res) => {
+                if (res && res.ok === false) {
+                    if (res.external && (toggledViaDom || syncedVencordStore)) {
+                        delete uiState.pluginErrors[plugin.id];
+                    } else {
+                        uiState.pluginErrors[plugin.id] = res.external ? t.externalToggleWarn : (res.error || t.toggleErr);
+                        scheduleSync();
+                    }
+                } else {
+                    if (uiState.pluginErrors[plugin.id]) {
+                        delete uiState.pluginErrors[plugin.id];
+                        scheduleSync();
+                    }
+                }
+            }).catch((err) => {
+                uiState.pluginErrors[plugin.id] = err?.message || t.toggleErr;
+                scheduleSync();
+            });
         }
         scheduleSync();
     }
@@ -1634,9 +1876,23 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
             addPath("M7 10l5 5 5-5");
             addPath("M5 21h14");
         } else if (kind === "update") {
-            addPath("M12 19V5");
-            addPath("M7 10l5-5 5 5");
-            addPath("M5 21h14");
+            addPath("M20 11a8 8 0 0 0-13.66-5.66L3 8");
+            addPath("M3 3v5h5");
+            addPath("M4 13a8 8 0 0 0 13.66 5.66L21 16");
+            addPath("M16 16h5v5");
+        } else if (kind === "spinner") {
+            const track = document.createElementNS(svgNS, "circle");
+            track.setAttribute("cx", "12");
+            track.setAttribute("cy", "12");
+            track.setAttribute("r", "8.5");
+            track.setAttribute("stroke-opacity", "0.28");
+            svg.appendChild(track);
+            addPath("M12 3.5a8.5 8.5 0 0 1 8.5 8.5");
+        } else if (kind === "check") {
+            addPath("M20 6L9 17l-5-5");
+        } else if (kind === "arrowRight") {
+            addPath("M5 12h14");
+            addPath("M13 6l6 6-6 6");
         } else if (kind === "trash") {
             addPath("M3 6h18");
             addPath("M8 6V4h8v2");
@@ -1654,8 +1910,349 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
             addPath("M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z");
             addPath("M12 9v4");
             addPath("M12 17h.01");
+        } else if (kind === "play") {
+            svg.setAttribute("fill", "currentColor");
+            svg.setAttribute("stroke", "none");
+            addPath("M8 5.5v13l10-6.5-10-6.5Z");
         }
         return svg;
+    }
+
+    function createPluginIconBadge(plugin, variant = "card") {
+        const wrap = document.createElement("span");
+        wrap.className = variant === "welcome"
+            ? "sc-welcome-plugin-icon"
+            : (variant === "modal" ? "supercord-plugin-icon-badge supercord-plugin-icon-modal" : "supercord-plugin-icon-badge");
+
+        const makeFallbackSvg = () => {
+            const svgNS = "http://www.w3.org/2000/svg";
+            const svg = document.createElementNS(svgNS, "svg");
+            svg.setAttribute("viewBox", "0 0 24 24");
+            svg.setAttribute("width", variant === "modal" ? "20" : "18");
+            svg.setAttribute("height", variant === "modal" ? "20" : "18");
+            svg.setAttribute("fill", "none");
+            svg.setAttribute("stroke", "currentColor");
+            svg.setAttribute("stroke-width", "1.85");
+            svg.setAttribute("stroke-linecap", "round");
+            svg.setAttribute("stroke-linejoin", "round");
+            svg.setAttribute("aria-hidden", "true");
+            const p1 = document.createElementNS(svgNS, "path");
+            p1.setAttribute("d", "M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z");
+            const p2 = document.createElementNS(svgNS, "path");
+            p2.setAttribute("d", "M12 12 20 7.5M12 12v9M12 12 4 7.5");
+            svg.append(p1, p2);
+            return svg;
+        };
+
+        const rawIcon = typeof plugin?.icon === "string" ? plugin.icon.trim() : "";
+        const safeIcon = rawIcon && (/^data:image\/(?:svg\+xml|png|webp|jpeg);base64,/i.test(rawIcon) || /^https:\/\//i.test(rawIcon))
+            ? rawIcon
+            : null;
+        if (safeIcon) {
+            const img = document.createElement("img");
+            img.className = "supercord-plugin-icon-img";
+            img.src = safeIcon;
+            img.alt = "";
+            img.decoding = "async";
+            img.addEventListener("error", () => {
+                wrap.innerHTML = "";
+                wrap.classList.remove("has-custom-icon");
+                wrap.appendChild(makeFallbackSvg());
+            });
+            wrap.classList.add("has-custom-icon");
+            wrap.appendChild(img);
+        } else {
+            wrap.appendChild(makeFallbackSvg());
+        }
+        return wrap;
+    }
+
+    function attachCardTilt3D(card, maxDeg = 5) {
+        if (!card || card.dataset.scTiltBound === "1") return;
+        if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+        card.dataset.scTiltBound = "1";
+        card.classList.add("sc-tilt-card");
+
+        const reset = () => {
+            card.style.setProperty("--sc-tilt-x", "0deg");
+            card.style.setProperty("--sc-tilt-y", "0deg");
+            card.style.setProperty("--sc-tilt-z", "0px");
+            card.style.setProperty("--sc-tilt-active", "0");
+        };
+
+        card.addEventListener("pointermove", (ev) => {
+            if (ev.pointerType === "touch") return;
+            const r = card.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            const nx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1));
+            const ny = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1));
+            card.style.setProperty("--sc-tilt-x", `${(-ny * maxDeg).toFixed(2)}deg`);
+            card.style.setProperty("--sc-tilt-y", `${(nx * maxDeg).toFixed(2)}deg`);
+            card.style.setProperty("--sc-tilt-z", "10px");
+            card.style.setProperty("--sc-glare-x", `${(((ev.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+            card.style.setProperty("--sc-glare-y", `${(((ev.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+            card.style.setProperty("--sc-tilt-active", "1");
+        }, { passive: true });
+        card.addEventListener("pointerleave", reset, { passive: true });
+        card.addEventListener("pointercancel", reset, { passive: true });
+    }
+
+    let homeIconUidCounter = 0;
+
+    function createHomeIconSvg(style, animated, size = 48) {
+        const s = HOME_ICON_STYLES.includes(style) ? style : "water";
+        const uid = `schi-${s}-${++homeIconUidCounter}`;
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", "0 0 48 48");
+        svg.setAttribute("width", String(size));
+        svg.setAttribute("height", String(size));
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("class", `${HOME_ICON_LAYER_CLASS} sc-hi-style-${s}${animated ? " is-animated" : ""}`);
+
+        const el = (tag, attrs = {}, parent = svg) => {
+            const node = document.createElementNS(svgNS, tag);
+            for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+            if (parent) parent.appendChild(node);
+            return node;
+        };
+
+        const defs = el("defs");
+        const bgGrad = el("linearGradient", { id: `${uid}-bg`, x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, defs);
+        const fgGrad = el("linearGradient", { id: `${uid}-fg`, x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, defs);
+        const sheenGrad = el("linearGradient", { id: `${uid}-sh`, x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, defs);
+
+        const palettes = {
+            water: {
+                bg: [["0%", "#0a4c86", 0.72], ["55%", "#073461", 0.78], ["100%", "#041c3c", 0.85]],
+                fg: [["0%", "#e6f9ff", 0.96], ["52%", "#7dd3fc", 0.88], ["100%", "#0ea5e9", 0.94]],
+                stroke: "#bae6fd",
+                strokeOp: 0.45
+            },
+            gold: {
+                bg: [["0%", "#3b2608", 0.96], ["55%", "#1f1406", 0.98], ["100%", "#120c04", 0.99]],
+                fg: [["0%", "#fff6cc", 1], ["40%", "#f5c451", 1], ["78%", "#c98b1a", 1], ["100%", "#fde68a", 1]],
+                stroke: "#fde68a",
+                strokeOp: 0.55
+            },
+            darkmagic: {
+                bg: [["0%", "#1d0f33", 0.97], ["55%", "#0f071f", 0.98], ["100%", "#090412", 1]],
+                fg: [["0%", "#f0abfc", 0.98], ["45%", "#a855f7", 0.96], ["100%", "#6d28d9", 0.98]],
+                stroke: "#c084fc",
+                strokeOp: 0.6
+            },
+            crystal: {
+                bg: [["0%", "#dbeafe", 0.34], ["50%", "#93c5fd", 0.22], ["100%", "#1e3a8a", 0.42]],
+                fg: [["0%", "#ffffff", 0.96], ["50%", "#dbeafe", 0.86], ["100%", "#93c5fd", 0.9]],
+                stroke: "#f0f9ff",
+                strokeOp: 0.62
+            },
+            ocean: {
+                bg: [["0%", "#062c56", 0.96], ["55%", "#031a38", 0.98], ["100%", "#020e24", 1]],
+                fg: [["0%", "#99f6e4", 0.96], ["52%", "#22d3ee", 0.94], ["100%", "#2563eb", 0.96]],
+                stroke: "#22d3ee",
+                strokeOp: 0.55
+            }
+        };
+        const pal = palettes[s];
+        for (const [offset, color, opacity] of pal.bg) {
+            el("stop", { offset, "stop-color": color, "stop-opacity": opacity }, bgGrad);
+        }
+        for (const [offset, color, opacity] of pal.fg) {
+            el("stop", { offset, "stop-color": color, "stop-opacity": opacity }, fgGrad);
+        }
+        el("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "0" }, sheenGrad);
+        el("stop", { offset: "48%", "stop-color": "#ffffff", "stop-opacity": "0.52" }, sheenGrad);
+        el("stop", { offset: "100%", "stop-color": "#ffffff", "stop-opacity": "0" }, sheenGrad);
+
+        const tileClip = el("clipPath", { id: `${uid}-clip` }, defs);
+        el("rect", { x: "0", y: "0", width: "48", height: "48", rx: "14" }, tileClip);
+
+        // Tile background
+        el("rect", { x: "0.75", y: "0.75", width: "46.5", height: "46.5", rx: "13.5", fill: `url(#${uid}-bg)`, style: `fill: url(#${uid}-bg);`, stroke: pal.stroke, "stroke-opacity": pal.strokeOp, "stroke-width": "1.2" });
+
+        // Inner clipped decorations (water wave / crystal facets / dark magic halo)
+        const bgGroup = el("g", { "clip-path": `url(#${uid}-clip)` });
+        if (s === "water" || s === "ocean") {
+            el("ellipse", { cx: "16", cy: "8", rx: "20", ry: "10", fill: "#e0f2fe", opacity: s === "water" ? "0.26" : "0.14" }, bgGroup);
+            el("path", {
+                class: "sc-hi-wave",
+                d: "M-12 31 Q 0 26 12 31 T 36 31 T 60 31 T 84 31 V 52 H -12 Z",
+                fill: s === "water" ? "rgba(56,189,248,0.42)" : "rgba(34,211,238,0.28)"
+            }, bgGroup);
+        } else if (s === "darkmagic") {
+            el("circle", { class: "sc-hi-aura", cx: "24", cy: "24", r: "18", fill: "rgba(168,85,247,0.22)" }, bgGroup);
+        } else if (s === "crystal") {
+            el("polygon", { points: "0,0 26,0 12,48 0,48", fill: "rgba(255,255,255,0.16)" }, bgGroup);
+            el("polygon", { points: "30,0 48,0 48,22 22,48", fill: "rgba(186,230,253,0.14)" }, bgGroup);
+        } else if (s === "gold") {
+            el("ellipse", { cx: "24", cy: "10", rx: "22", ry: "12", fill: "rgba(253,230,138,0.2)" }, bgGroup);
+        }
+
+        // Stylized Discord/SuperCord emblem silhouette
+        const glyphG = el("g", { transform: "translate(9 11.5) scale(1.25)", class: "sc-hi-emblem" });
+        el("path", {
+            fill: `url(#${uid}-fg)`,
+            style: `fill: url(#${uid}-fg);`,
+            d: "M19.73 4.87a18.2 18.2 0 0 0-4.6-1.44c-.21.4-.4.8-.58 1.21-1.69-.25-3.4-.25-5.1 0-.18-.41-.37-.82-.59-1.2-1.6.27-3.14.75-4.6 1.43A19.04 19.04 0 0 0 .96 17.7a18.43 18.43 0 0 0 5.63 2.87c.46-.62.86-1.28 1.2-1.98-.65-.25-1.29-.55-1.9-.92.17-.12.32-.24.47-.37 3.58 1.7 7.7 1.7 11.28 0l.46.37c-.6.36-1.25.67-1.9.92.35.7.75 1.35 1.2 1.98 2.03-.63 3.94-1.6 5.64-2.87.47-4.87-.78-9.09-3.3-12.83ZM8.3 15.12c-1.1 0-2-1.02-2-2.27 0-1.24.88-2.26 2-2.26s2.02 1.02 2 2.26c0 1.25-.89 2.27-2 2.27Zm7.4 0c-1.1 0-2-1.02-2-2.27 0-1.24.88-2.26 2-2.26s2.02 1.02 2 2.26c0 1.25-.88 2.27-2 2.27Z"
+        }, glyphG);
+
+        // Moving specular sheen (used by animated gold, crystal, water)
+        if (s === "gold" || s === "crystal" || s === "water") {
+            el("rect", { class: "sc-hi-sheen", x: "-26", y: "-10", width: "18", height: "68", transform: "rotate(22 24 24)", fill: `url(#${uid}-sh)` }, bgGroup);
+        }
+
+        // Animated sparkle / bubble / arcane accents
+        const fxGroup = el("g", { class: "sc-hi-fx" });
+        if (s === "gold") {
+            const star = (cx, cy, r, cls) => {
+                el("path", {
+                    class: cls,
+                    fill: "#fffbe6",
+                    d: `M${cx} ${cy - r} Q${cx} ${cy} ${cx + r} ${cy} Q${cx} ${cy} ${cx} ${cy + r} Q${cx} ${cy} ${cx - r} ${cy} Q${cx} ${cy} ${cx} ${cy - r} Z`
+                }, fxGroup);
+            };
+            star(11, 11, 4.2, "sc-hi-spark s1");
+            star(37, 13, 3.2, "sc-hi-spark s2");
+            star(35, 36, 3.6, "sc-hi-spark s3");
+        } else if (s === "darkmagic") {
+            el("circle", { class: "sc-hi-spark s1", cx: "11", cy: "14", r: "2", fill: "#f0abfc" }, fxGroup);
+            el("circle", { class: "sc-hi-spark s2", cx: "38", cy: "12", r: "1.7", fill: "#c084fc" }, fxGroup);
+            el("circle", { class: "sc-hi-spark s3", cx: "36", cy: "37", r: "2.1", fill: "#e879f9" }, fxGroup);
+        } else if (s === "water" || s === "ocean") {
+            el("circle", { class: "sc-hi-bubble b1", cx: "13", cy: "36", r: "2", fill: "none", stroke: "#e0f2fe", "stroke-width": "1.1" }, fxGroup);
+            el("circle", { class: "sc-hi-bubble b2", cx: "35", cy: "32", r: "1.5", fill: "none", stroke: "#bae6fd", "stroke-width": "1" }, fxGroup);
+            el("circle", { class: "sc-hi-bubble b3", cx: "27", cy: "13", r: "1.2", fill: "#e0f2fe", opacity: "0.85" }, fxGroup);
+        }
+
+        // Top gloss rim
+        el("path", { d: "M10 1.8 H38 C42.8 1.8 46.2 5.2 46.2 10 V14 C36 8.5 12 8.5 1.8 14 V10 C1.8 5.2 5.2 1.8 10 1.8 Z", fill: "rgba(255,255,255,0.12)" }, bgGroup);
+
+        return svg;
+    }
+
+    function findDiscordHomeIconHost() {
+        const byListId = document.querySelector('[data-list-item-id="guildsnav___home"]');
+        if (byListId) {
+            const cw = byListId.querySelector('[class*="childWrapper_"]') || byListId;
+            return cw;
+        }
+        const byHref = document.querySelector('nav[class*="guilds_"] a[href="/channels/@me"], [class*="guilds_"] a[href="/channels/@me"]');
+        if (byHref) {
+            return byHref.querySelector('[class*="childWrapper_"]') || byHref;
+        }
+        const byTutorial = document.querySelector('[class*="tutorialContainer_"] [class*="childWrapper_"]');
+        if (byTutorial) return byTutorial;
+        return null;
+    }
+
+    function syncHomeIcon() {
+        const enabled = Boolean(uiState.window?.homeIconEnabled);
+        const style = HOME_ICON_STYLES.includes(uiState.window?.homeIconStyle) ? uiState.window.homeIconStyle : "water";
+        const animated = Boolean(uiState.window?.homeIconAnimate);
+
+        const existingLayers = document.querySelectorAll(`.${HOME_ICON_LAYER_CLASS}:not(.sc-hi-preview)`);
+        if (!enabled) {
+            existingLayers.forEach(n => n.remove());
+            document.querySelectorAll(`.${HOME_ICON_HOST_CLASS}`).forEach(host => {
+                host.classList.remove(HOME_ICON_HOST_CLASS);
+                delete host.dataset.scHomeStyle;
+                delete host.dataset.scHomeAnimate;
+            });
+            return;
+        }
+
+        const host = findDiscordHomeIconHost();
+        if (!host) return;
+        const curLayer = host.querySelector(`.${HOME_ICON_LAYER_CLASS}:not(.sc-hi-preview)`);
+        if (
+            curLayer &&
+            host.classList.contains(HOME_ICON_HOST_CLASS) &&
+            host.dataset.scHomeStyle === style &&
+            host.dataset.scHomeAnimate === (animated ? "1" : "0")
+        ) {
+            return;
+        }
+        existingLayers.forEach(n => n.remove());
+        host.classList.add(HOME_ICON_HOST_CLASS);
+        host.dataset.scHomeStyle = style;
+        host.dataset.scHomeAnimate = animated ? "1" : "0";
+        host.appendChild(createHomeIconSvg(style, animated, 48));
+    }
+
+    function closeConfirmModal() {
+        if (activeConfirmEscHandler) {
+            window.removeEventListener("keydown", activeConfirmEscHandler, true);
+            activeConfirmEscHandler = null;
+        }
+        const existing = document.getElementById(CONFIRM_MODAL_ID);
+        if (existing) existing.remove();
+    }
+
+    function openConfirmModal({ title, message, confirmText, cancelText, danger = false, onConfirm }) {
+        closeConfirmModal();
+        const t = tr();
+
+        const backdrop = document.createElement("div");
+        backdrop.id = CONFIRM_MODAL_ID;
+        backdrop.className = "supercord-modal-backdrop";
+        backdrop.style.zIndex = "10020";
+        backdrop.addEventListener("click", (ev) => {
+            if (ev.target === backdrop) closeConfirmModal();
+        });
+
+        const modal = document.createElement("div");
+        modal.className = "supercord-modal supercord-confirm-modal";
+        modal.setAttribute("role", "alertdialog");
+        modal.setAttribute("aria-modal", "true");
+
+        const header = document.createElement("div");
+        header.className = "supercord-modal-header";
+        const hTitle = document.createElement("h2");
+        hTitle.className = "supercord-modal-title";
+        hTitle.textContent = title || t.confirmUninstallTitle;
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "supercord-close-btn";
+        closeBtn.textContent = "×";
+        closeBtn.title = t.closeTip;
+        closeBtn.addEventListener("click", closeConfirmModal);
+        header.append(hTitle, closeBtn);
+
+        const body = document.createElement("div");
+        body.className = "supercord-confirm-body";
+        body.textContent = message;
+
+        const actions = document.createElement("div");
+        actions.className = "supercord-confirm-actions";
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "supercord-dc-btn";
+        cancelBtn.textContent = cancelText || t.cancelBtn;
+        cancelBtn.addEventListener("click", closeConfirmModal);
+
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = danger ? "supercord-dc-btn supercord-dc-btn-danger" : "supercord-dc-btn supercord-dc-btn-primary";
+        okBtn.textContent = confirmText || t.confirmBtn;
+        okBtn.addEventListener("click", async () => {
+            closeConfirmModal();
+            if (typeof onConfirm === "function") await onConfirm();
+        });
+
+        actions.append(cancelBtn, okBtn);
+        modal.append(header, body, actions);
+        backdrop.appendChild(modal);
+        document.body.appendChild(backdrop);
+
+        activeConfirmEscHandler = (ev) => {
+            if (ev.key === "Escape") {
+                ev.stopPropagation();
+                closeConfirmModal();
+            }
+        };
+        window.addEventListener("keydown", activeConfirmEscHandler, true);
+        cancelBtn.focus?.();
     }
 
     function closeInfoModal() {
@@ -1692,6 +2289,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
 
         const tg = document.createElement("div");
         tg.className = "supercord-modal-title-group";
+        const modalIcon = createPluginIconBadge(plugin, "modal");
         const title = document.createElement("h2");
         title.className = "supercord-modal-title";
         title.textContent = String(plugin.name || plugin.id);
@@ -1707,7 +2305,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         } else {
             badge.textContent = plugin.installed ? t.installedBadge : t.notInstalledBadge;
         }
-        tg.append(title, badge);
+        tg.append(modalIcon, title, badge);
 
         const hActions = document.createElement("div");
         hActions.className = "supercord-modal-actions";
@@ -1744,13 +2342,16 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         desc.textContent = copy.summary;
         body.appendChild(desc);
 
-        // Only render looping remote demo.webm BELOW the description if it exists (HTTPS only)
-        if (plugin.previewUrl && /^https:\/\//i.test(plugin.previewUrl)) {
+        // Only render looping remote demo.webm BELOW the description if it exists (HTTPS only).
+        // Probed lazily when opening the modal to avoid unnecessary HEAD requests during discovery.
+        const mountPreviewVideo = (url) => {
+            if (!url || !/^https:\/\//i.test(url)) return;
+            if (body.querySelector(".supercord-preview-wrap")) return;
             const previewWrap = document.createElement("div");
             previewWrap.className = "supercord-preview-wrap";
             const video = document.createElement("video");
             video.className = "supercord-preview-media";
-            video.src = plugin.previewUrl;
+            video.src = url;
             video.autoplay = true;
             video.loop = true;
             video.muted = true;
@@ -1761,7 +2362,24 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
             });
             video.addEventListener("error", () => previewWrap.remove());
             previewWrap.appendChild(video);
-            body.appendChild(previewWrap);
+            if (desc.nextSibling) body.insertBefore(previewWrap, desc.nextSibling);
+            else body.appendChild(previewWrap);
+        };
+
+        const knownPreview = plugin.previewUrl || previewProbeCache.get(plugin.id) || null;
+        if (knownPreview) {
+            mountPreviewVideo(knownPreview);
+        } else if (!previewProbeCache.has(plugin.id) && plugin.fullName && getNativeBridge()?.getPluginPreview) {
+            getNativeBridge().getPluginPreview(plugin.id).then((res) => {
+                const url = (res?.ok && typeof res.previewUrl === "string" && /^https:\/\//i.test(res.previewUrl))
+                    ? res.previewUrl
+                    : null;
+                previewProbeCache.set(plugin.id, url);
+                plugin.previewUrl = url;
+                if (url && activeModalPlugin?.plugin?.id === plugin.id && backdrop.isConnected) {
+                    mountPreviewVideo(url);
+                }
+            }).catch(() => {});
         }
 
         if (copy.advantages.length > 0) {
@@ -1849,11 +2467,18 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
             delBtn.title = t.uninstallTip;
             delBtn.setAttribute("aria-label", t.uninstallTip);
             delBtn.appendChild(createSvgIcon("trash"));
-            delBtn.addEventListener("click", async () => {
-                if (window.confirm(t.confirmUninstall(plugin.name || plugin.id))) {
-                    await runPluginAction(plugin.id, "uninstall");
-                    closeInfoModal();
-                }
+            delBtn.addEventListener("click", () => {
+                openConfirmModal({
+                    title: t.confirmUninstallTitle,
+                    message: t.confirmUninstall(plugin.name || plugin.id),
+                    confirmText: t.confirmBtn,
+                    cancelText: t.cancelBtn,
+                    danger: true,
+                    onConfirm: async () => {
+                        await runPluginAction(plugin.id, "uninstall");
+                        closeInfoModal();
+                    }
+                });
             });
             rightGroup.appendChild(delBtn);
 
@@ -1890,9 +2515,280 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         document.body.appendChild(backdrop);
 
         activeEscHandler = (ev) => {
-            if (ev.key === "Escape") closeInfoModal();
+            if (ev.key === "Escape" && !document.getElementById(CONFIRM_MODAL_ID)) closeInfoModal();
         };
         window.addEventListener("keydown", activeEscHandler);
+    }
+
+    function createPluginCardElement(plugin, pluginsRoot) {
+        const t = tr();
+        const copy = getLocalizedCopy(plugin);
+        const card = document.createElement("div");
+        card.className = "supercord-card" + (plugin.installed ? "" : " supercord-card-uninstalled");
+        card.dataset.pluginId = plugin.id;
+        card.title = t.cardTip;
+
+        const top = document.createElement("div");
+        top.className = "supercord-card-top";
+
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "supercord-card-title-wrap";
+
+        const iconBadge = createPluginIconBadge(plugin, "card");
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "supercord-card-name";
+        nameEl.textContent = String(plugin.name || plugin.id);
+
+        const badge = document.createElement("span");
+        if (plugin.lastError) {
+            badge.className = "supercord-badge supercord-badge-error";
+            badge.textContent = "Error";
+            badge.title = plugin.lastError;
+        } else if (plugin.hasUpdate && plugin.installedVersion && plugin.latestVersion) {
+            badge.className = "supercord-badge supercord-badge-update";
+            badge.textContent = `v${plugin.installedVersion} → v${plugin.latestVersion}`;
+        } else if (plugin.installed && plugin.installedVersion) {
+            badge.className = "supercord-badge";
+            badge.textContent = `v${plugin.installedVersion}`;
+        } else if (plugin.installed) {
+            badge.className = "supercord-badge";
+            badge.textContent = t.installedBadge;
+        } else {
+            badge.className = "supercord-badge";
+            badge.textContent = plugin.latestVersion ? `v${plugin.latestVersion}` : t.notInstalledBadge;
+        }
+
+        titleWrap.append(iconBadge, nameEl, badge);
+
+        const controls = document.createElement("div");
+        controls.className = "supercord-card-controls";
+        const busyAction = uiState.busyPlugins[plugin.id] || null;
+        const actionError = uiState.pluginErrors[plugin.id] || plugin.lastError || null;
+
+        const pagesHref = plugin.pagesUrl || plugin.url;
+        if (pagesHref) {
+            const pagesBtn = document.createElement("button");
+            pagesBtn.type = "button";
+            pagesBtn.className = "supercord-icon-btn supercord-icon-btn-pages";
+            pagesBtn.title = t.pagesTip;
+            pagesBtn.setAttribute("aria-label", t.pagesTip);
+            pagesBtn.appendChild(createSvgIcon("pages"));
+            pagesBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                getNativeBridge()?.openExternal(pagesHref);
+            });
+            controls.appendChild(pagesBtn);
+        }
+
+        if (plugin.installed) {
+            if (plugin.hasUpdate) {
+                const updBtn = document.createElement("button");
+                updBtn.type = "button";
+                updBtn.className = "supercord-icon-btn supercord-icon-btn-brand" + (busyAction === "update" ? " supercord-spin" : "");
+                updBtn.style.width = "24px";
+                updBtn.style.height = "24px";
+                updBtn.title = `${t.updateTip} → v${plugin.latestVersion}`;
+                updBtn.setAttribute("aria-label", t.updateTip);
+                updBtn.disabled = Boolean(busyAction) || !getNativeBridge();
+                updBtn.appendChild(createSvgIcon(busyAction === "update" ? "spinner" : "update"));
+                updBtn.addEventListener("click", (ev) => {
+                    ev.stopPropagation();
+                    runPluginAction(plugin.id, "update");
+                });
+                controls.appendChild(updBtn);
+            }
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "supercord-icon-btn supercord-icon-btn-danger";
+            delBtn.title = t.uninstallTip;
+            delBtn.setAttribute("aria-label", t.uninstallTip);
+            delBtn.disabled = Boolean(busyAction) || !getNativeBridge();
+            delBtn.appendChild(createSvgIcon("trash"));
+            delBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                openConfirmModal({
+                    title: t.confirmUninstallTitle,
+                    message: t.confirmUninstall(plugin.name || plugin.id),
+                    confirmText: t.confirmBtn,
+                    cancelText: t.cancelBtn,
+                    danger: true,
+                    onConfirm: () => runPluginAction(plugin.id, "uninstall")
+                });
+            });
+            controls.appendChild(delBtn);
+
+            const gearBtn = document.createElement("button");
+            gearBtn.type = "button";
+            gearBtn.className = "supercord-icon-btn";
+            gearBtn.title = t.settingsTip;
+            gearBtn.setAttribute("aria-label", t.settingsTip);
+            gearBtn.appendChild(createSvgIcon("settings"));
+            gearBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                const ok = openNativeVencordSettings(plugin, pluginsRoot);
+                if (!ok) {
+                    uiState.pluginErrors[plugin.id] = t.noSettingsErr;
+                    scheduleSync();
+                }
+            });
+            controls.appendChild(gearBtn);
+
+            const enabled = isPluginEnabledNative(plugin);
+            const sw = document.createElement("button");
+            sw.type = "button";
+            sw.className = "supercord-switch";
+            sw.setAttribute("role", "switch");
+            sw.setAttribute("aria-checked", enabled ? "true" : "false");
+            sw.setAttribute("aria-label", `${plugin.name || plugin.id}`);
+            sw.disabled = Boolean(busyAction);
+            sw.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                const next = sw.getAttribute("aria-checked") !== "true";
+                plugin.enabled = next;
+                sw.setAttribute("aria-checked", next ? "true" : "false");
+                triggerNativeToggle(plugin, next, pluginsRoot);
+            });
+            controls.appendChild(sw);
+        } else {
+            const instBtn = document.createElement("button");
+            instBtn.type = "button";
+            instBtn.className = "supercord-icon-btn supercord-icon-btn-brand" + (busyAction === "install" ? " supercord-spin" : "");
+            instBtn.style.width = "26px";
+            instBtn.style.height = "26px";
+            instBtn.title = plugin.latestVersion ? `${t.installTip} v${plugin.latestVersion}` : t.noReleaseTip;
+            instBtn.setAttribute("aria-label", t.installTip);
+            instBtn.disabled = Boolean(busyAction) || !getNativeBridge() || !plugin.latestVersion;
+            instBtn.appendChild(createSvgIcon(busyAction === "install" ? "spinner" : "download"));
+            instBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                runPluginAction(plugin.id, "install");
+            });
+            controls.appendChild(instBtn);
+        }
+
+        top.append(titleWrap, controls);
+
+        const desc = document.createElement("div");
+        desc.className = "supercord-card-desc";
+        desc.textContent = copy.short;
+
+        card.append(top, desc);
+        card.addEventListener("click", (ev) => {
+            if (ev.target.closest("button, a, input, select")) return;
+            openInfoModal(plugin, pluginsRoot);
+        });
+
+        if (actionError) {
+            const errLine = document.createElement("div");
+            errLine.className = "supercord-card-status";
+            errLine.textContent = String(actionError);
+            card.appendChild(errLine);
+        }
+
+        attachCardTilt3D(card, 4.5);
+        return card;
+    }
+
+    function navigateToPluginsTab(sidebarPair) {
+        const pair = findSettingsSidebarPair() || sidebarPair;
+        closeSuperCordSettingsTab();
+        if (pair?.pluginsTab) {
+            dispatchClick(pair.pluginsTab);
+            return;
+        }
+        const tabs = document.querySelectorAll('[role="tab"], nav [class*="item_"], [class*="side_"] [class*="item_"], button');
+        for (const el of tabs) {
+            if (el.id === NAV_ITEM_ID || el.closest(`#${SETTINGS_PAGE_ID}`) || el.closest(`#${SECTION_ID}`)) continue;
+            if (String(el.textContent || "").trim() === "Plugins") {
+                dispatchClick(el);
+                return;
+            }
+        }
+    }
+
+    function renderSettingsPluginsPreview(container, sidebarPair) {
+        if (!container) return;
+        const t = tr();
+        const pluginsKey = [
+            uiState.lang,
+            getNativeBridge() ? "br1" : "br0",
+            ...uiState.plugins.map(p => [
+                p.id,
+                p.name || "",
+                p.installed ? 1 : 0,
+                p.installedVersion || "",
+                p.latestVersion || "",
+                p.hasUpdate ? 1 : 0,
+                isPluginEnabledNative(p) ? 1 : 0,
+                uiState.busyPlugins[p.id] || "",
+                uiState.pluginErrors[p.id] || "",
+                p.lastError || "",
+                p.pagesUrl || p.url || "",
+                p.previewUrl || ""
+            ].join(":"))
+        ].join("|");
+        if (container.dataset.scPluginsKey === pluginsKey && container.childElementCount > 0) {
+            return;
+        }
+        container.dataset.scPluginsKey = pluginsKey;
+        container.innerHTML = "";
+
+        const head = document.createElement("div");
+        head.className = "supercord-dc-section-head";
+        const pTitle = document.createElement("h2");
+        pTitle.className = "supercord-dc-section-title";
+        pTitle.textContent = t.settingsPluginsTitle;
+        const installedCount = uiState.plugins.filter(p => p.installed).length;
+        const updatesCount = uiState.plugins.filter(p => p.hasUpdate).length;
+        const pMeta = document.createElement("span");
+        pMeta.className = "supercord-meta";
+        pMeta.textContent = t.installed(installedCount) +
+            (updatesCount > 0 ? ` · ${t.updates(updatesCount)}` : "");
+        head.append(pTitle, pMeta);
+        container.appendChild(head);
+
+        if (!uiState.plugins.length) {
+            const empty = document.createElement("div");
+            empty.className = "supercord-empty";
+            empty.textContent = t.emptyNone;
+            container.appendChild(empty);
+            return;
+        }
+
+        const grid = document.createElement("div");
+        grid.className = "supercord-grid";
+        const hasMore = uiState.plugins.length > SETTINGS_MAX_PREVIEW_PLUGINS;
+        const shown = hasMore ? uiState.plugins.slice(0, SETTINGS_MAX_PREVIEW_PLUGINS) : uiState.plugins;
+
+        for (const plugin of shown) {
+            grid.appendChild(createPluginCardElement(plugin, null));
+        }
+
+        if (hasMore) {
+            const remaining = uiState.plugins.length - SETTINGS_MAX_PREVIEW_PLUGINS;
+            const moreCard = document.createElement("button");
+            moreCard.type = "button";
+            moreCard.className = "supercord-card supercord-card-more";
+            moreCard.setAttribute("aria-label", t.settingsViewAllPlugins);
+
+            const mainRow = document.createElement("span");
+            mainRow.className = "supercord-card-more-main";
+            const label = document.createElement("span");
+            label.textContent = t.settingsViewAllPlugins;
+            mainRow.append(label, createSvgIcon("arrowRight"));
+
+            const sub = document.createElement("span");
+            sub.className = "supercord-card-more-sub";
+            sub.textContent = t.settingsMorePluginsCount(remaining);
+
+            moreCard.append(mainRow, sub);
+            moreCard.addEventListener("click", () => navigateToPluginsTab(sidebarPair));
+            grid.appendChild(moreCard);
+        }
+
+        container.appendChild(grid);
     }
 
     function renderSection(sectionEl, pluginsRoot) {
@@ -1912,7 +2808,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
 
         const avatar = document.createElement("img");
         avatar.className = "supercord-avatar";
-        avatar.src = AUTHOR_AVATAR_URL;
+        avatar.src = avatarSrc;
         avatar.alt = AUTHOR_NAME;
         avatar.title = t.authorTip;
         avatar.addEventListener("error", () => avatar.remove());
@@ -2024,165 +2920,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         grid.className = "supercord-grid";
 
         for (const plugin of visible) {
-            const copy = getLocalizedCopy(plugin);
-            const card = document.createElement("div");
-            card.className = "supercord-card" + (plugin.installed ? "" : " supercord-card-uninstalled");
-            card.dataset.pluginId = plugin.id;
-            card.title = t.cardTip;
-
-            const top = document.createElement("div");
-            top.className = "supercord-card-top";
-
-            const titleWrap = document.createElement("div");
-            titleWrap.className = "supercord-card-title-wrap";
-
-            const nameEl = document.createElement("span");
-            nameEl.className = "supercord-card-name";
-            nameEl.textContent = String(plugin.name || plugin.id);
-
-            const badge = document.createElement("span");
-            if (plugin.lastError) {
-                badge.className = "supercord-badge supercord-badge-error";
-                badge.textContent = "Error";
-                badge.title = plugin.lastError;
-            } else if (plugin.hasUpdate && plugin.installedVersion && plugin.latestVersion) {
-                badge.className = "supercord-badge supercord-badge-update";
-                badge.textContent = `v${plugin.installedVersion} → v${plugin.latestVersion}`;
-            } else if (plugin.installed && plugin.installedVersion) {
-                badge.className = "supercord-badge";
-                badge.textContent = `v${plugin.installedVersion}`;
-            } else if (plugin.installed) {
-                badge.className = "supercord-badge";
-                badge.textContent = t.installedBadge;
-            } else {
-                badge.className = "supercord-badge";
-                badge.textContent = plugin.latestVersion ? `v${plugin.latestVersion}` : t.notInstalledBadge;
-            }
-
-            titleWrap.append(nameEl, badge);
-
-            const controls = document.createElement("div");
-            controls.className = "supercord-card-controls";
-            const busyAction = uiState.busyPlugins[plugin.id] || null;
-            const actionError = uiState.pluginErrors[plugin.id] || plugin.lastError || null;
-
-            const pagesHref = plugin.pagesUrl || plugin.url;
-            if (pagesHref) {
-                const pagesBtn = document.createElement("button");
-                pagesBtn.type = "button";
-                pagesBtn.className = "supercord-icon-btn supercord-icon-btn-pages";
-                pagesBtn.title = t.pagesTip;
-                pagesBtn.setAttribute("aria-label", t.pagesTip);
-                pagesBtn.appendChild(createSvgIcon("pages"));
-                pagesBtn.addEventListener("click", (ev) => {
-                    ev.stopPropagation();
-                    getNativeBridge()?.openExternal(pagesHref);
-                });
-                controls.appendChild(pagesBtn);
-            }
-
-            if (plugin.installed) {
-                if (plugin.hasUpdate) {
-                    const updBtn = document.createElement("button");
-                    updBtn.type = "button";
-                    updBtn.className = "supercord-icon-btn supercord-icon-btn-brand" + (busyAction === "update" ? " supercord-spin" : "");
-                    updBtn.style.width = "24px";
-                    updBtn.style.height = "24px";
-                    updBtn.title = `${t.updateTip} → v${plugin.latestVersion}`;
-                    updBtn.setAttribute("aria-label", t.updateTip);
-                    updBtn.disabled = Boolean(busyAction) || !getNativeBridge();
-                    updBtn.appendChild(createSvgIcon("update"));
-                    updBtn.addEventListener("click", (ev) => {
-                        ev.stopPropagation();
-                        runPluginAction(plugin.id, "update");
-                    });
-                    controls.appendChild(updBtn);
-                }
-
-                const delBtn = document.createElement("button");
-                delBtn.type = "button";
-                delBtn.className = "supercord-icon-btn supercord-icon-btn-danger";
-                delBtn.title = t.uninstallTip;
-                delBtn.setAttribute("aria-label", t.uninstallTip);
-                delBtn.disabled = Boolean(busyAction) || !getNativeBridge();
-                delBtn.appendChild(createSvgIcon("trash"));
-                delBtn.addEventListener("click", (ev) => {
-                    ev.stopPropagation();
-                    if (window.confirm(t.confirmUninstall(plugin.name || plugin.id))) {
-                        runPluginAction(plugin.id, "uninstall");
-                    }
-                });
-                controls.appendChild(delBtn);
-
-                const gearBtn = document.createElement("button");
-                gearBtn.type = "button";
-                gearBtn.className = "supercord-icon-btn";
-                gearBtn.title = t.settingsTip;
-                gearBtn.setAttribute("aria-label", t.settingsTip);
-                gearBtn.appendChild(createSvgIcon("settings"));
-                gearBtn.addEventListener("click", (ev) => {
-                    ev.stopPropagation();
-                    const ok = openNativeVencordSettings(plugin, pluginsRoot);
-                    if (!ok) {
-                        uiState.pluginErrors[plugin.id] = t.noSettingsErr;
-                        scheduleSync();
-                    }
-                });
-                controls.appendChild(gearBtn);
-
-                const enabled = isPluginEnabledNative(plugin);
-                const sw = document.createElement("button");
-                sw.type = "button";
-                sw.className = "supercord-switch";
-                sw.setAttribute("role", "switch");
-                sw.setAttribute("aria-checked", enabled ? "true" : "false");
-                sw.setAttribute("aria-label", `${plugin.name || plugin.id}`);
-                sw.disabled = Boolean(busyAction);
-                sw.addEventListener("click", (ev) => {
-                    ev.stopPropagation();
-                    const next = sw.getAttribute("aria-checked") !== "true";
-                    plugin.enabled = next;
-                    sw.setAttribute("aria-checked", next ? "true" : "false");
-                    triggerNativeToggle(plugin, next, pluginsRoot);
-                });
-                controls.appendChild(sw);
-            } else {
-                const instBtn = document.createElement("button");
-                instBtn.type = "button";
-                instBtn.className = "supercord-icon-btn supercord-icon-btn-brand" + (busyAction === "install" ? " supercord-spin" : "");
-                instBtn.style.width = "26px";
-                instBtn.style.height = "26px";
-                instBtn.title = plugin.latestVersion ? `${t.installTip} v${plugin.latestVersion}` : t.noReleaseTip;
-                instBtn.setAttribute("aria-label", t.installTip);
-                instBtn.disabled = Boolean(busyAction) || !getNativeBridge() || !plugin.latestVersion;
-                instBtn.appendChild(createSvgIcon("download"));
-                instBtn.addEventListener("click", (ev) => {
-                    ev.stopPropagation();
-                    runPluginAction(plugin.id, "install");
-                });
-                controls.appendChild(instBtn);
-            }
-
-            top.append(titleWrap, controls);
-
-            const desc = document.createElement("div");
-            desc.className = "supercord-card-desc";
-            desc.textContent = copy.short;
-
-            card.append(top, desc);
-            card.addEventListener("click", (ev) => {
-                if (ev.target.closest("button, a, input, select")) return;
-                openInfoModal(plugin, pluginsRoot);
-            });
-
-            if (actionError) {
-                const errLine = document.createElement("div");
-                errLine.className = "supercord-card-status";
-                errLine.textContent = String(actionError);
-                card.appendChild(errLine);
-            }
-
-            grid.appendChild(card);
+            grid.appendChild(createPluginCardElement(plugin, pluginsRoot));
         }
 
         sectionEl.appendChild(grid);
@@ -2210,8 +2948,15 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         toast.setAttribute("role", "status");
 
         const iconWrap = document.createElement("div");
+        const toastIconKind = mode === "updating"
+            ? "spinner"
+            : mode === "restart"
+                ? "check"
+                : mode === "error"
+                    ? "alert"
+                    : "update";
         iconWrap.className = "supercord-toast-icon" + (mode === "updating" ? " supercord-spin" : "");
-        iconWrap.appendChild(createSvgIcon(mode === "updating" ? "refresh" : "update"));
+        iconWrap.appendChild(createSvgIcon(toastIconKind));
 
         const content = document.createElement("div");
         content.className = "supercord-toast-content";
@@ -2271,9 +3016,11 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
                     if (res && res.ok) {
                         await bridge.restartDiscord?.();
                     } else {
-                        const errMsg = Array.isArray(res?.errors) && res.errors.length
+                        const baseErr = Array.isArray(res?.errors) && res.errors.length
                             ? res.errors.join(" · ")
                             : "Update failed";
+                        const hasPartial = Boolean(res?.updatedPlugins?.length || res?.updatedSelf || res?.pendingRestart);
+                        const errMsg = hasPartial ? `${baseErr} — ${t.toastPartialRestartNote}` : baseErr;
                         showUpdateToast({ mode: "error", errorText: errMsg });
                     }
                 } catch (err) {
@@ -2313,9 +3060,21 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
     }
 
     function maybeNotifyUpdates(forceShow = false) {
+        const t = tr();
         const outdatedPlugins = uiState.plugins.filter(p => p.hasUpdate);
         const selfUpd = Boolean(uiState.selfUpdate?.hasUpdate);
         const total = outdatedPlugins.length + (selfUpd ? 1 : 0);
+
+        if (Array.isArray(uiState.lastUpdateErrors) && uiState.lastUpdateErrors.length > 0) {
+            const baseErr = uiState.lastUpdateErrors.join(" · ");
+            const errText = uiState.pendingRestart ? `${baseErr} — ${t.toastPartialRestartNote}` : baseErr;
+            const key = `err:${errText}:${uiState.pendingRestart ? 1 : 0}`;
+            if (forceShow || key !== lastShownToastKey) {
+                lastShownToastKey = key;
+                showUpdateToast({ mode: "error", errorText: errText });
+            }
+            return;
+        }
 
         if (uiState.autoUpdatedThisRun && uiState.pendingRestart) {
             const key = `restart:${total}:${uiState.plugins.map(p => `${p.id}@${p.installedVersion}`).join(",")}`;
@@ -3116,6 +3875,9 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
             bootRealTransparency ? "bootOn" : "bootOff",
             uiState.window?.realTransparency ? "winOn" : "winOff",
             uiState.window?.perPanelOpacity ? "ppOn" : "ppOff",
+            uiState.window?.homeIconEnabled ? "hiOn" : "hiOff",
+            uiState.window?.homeIconStyle || "water",
+            uiState.window?.homeIconAnimate ? "hiAnim1" : "hiAnim0",
             uiState.platform === "darwin" ? "mac" : (uiState.platform === "linux" ? "lin" : "win"),
             uiState.motionWm?.detected ? "mwmDet" : "mwmNone",
             uiState.motionWm?.isFixed ? "mwmFix" : "mwmOpen",
@@ -3145,6 +3907,10 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
                     ? t.winRestartNotice
                     : (lastWinStatusMsg || "");
             }
+            const pluginsPreviewEl = page.querySelector('[data-sc-control="pluginsPreview"]');
+            if (pluginsPreviewEl) {
+                renderSettingsPluginsPreview(pluginsPreviewEl, sidebarPair);
+            }
             return;
         }
         page.dataset.scStructKey = structKey;
@@ -3158,7 +3924,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         hLeft.className = "supercord-dc-header-left";
         const avatar = document.createElement("img");
         avatar.className = "supercord-dc-avatar";
-        avatar.src = AUTHOR_AVATAR_URL;
+        avatar.src = avatarSrc;
         avatar.alt = AUTHOR_NAME;
         avatar.title = t.authorTip;
         avatar.addEventListener("error", () => avatar.remove());
@@ -3276,6 +4042,14 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
             page.appendChild(d);
         };
 
+        // --- Section 0: Plugins preview (first 3 cards + transparent "view all" card when > 3) ---
+        addDivider();
+        const pluginsSection = document.createElement("div");
+        pluginsSection.className = "supercord-dc-section";
+        pluginsSection.dataset.scControl = "pluginsPreview";
+        renderSettingsPluginsPreview(pluginsSection, sidebarPair);
+        page.appendChild(pluginsSection);
+
         // --- Section 1: Window & Transparency (native flat Discord style) ---
         addDivider();
         const winSection = document.createElement("div");
@@ -3356,6 +4130,60 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         );
         preventMinRow.dataset.scControl = "preventMin";
         winSection.appendChild(preventMinRow);
+
+        // Custom Discord Home Icon switcher (water, gold, dark magic, crystal, ocean + optional animation)
+        const homeIconEnabled = Boolean(uiState.window.homeIconEnabled);
+        const homeIconStyle = HOME_ICON_STYLES.includes(uiState.window.homeIconStyle) ? uiState.window.homeIconStyle : "water";
+        const homeIconAnimate = Boolean(uiState.window.homeIconAnimate);
+
+        const homeIconRow = createNativeToggleRow(
+            t.homeIconToggleTitle,
+            t.homeIconToggleDesc,
+            homeIconEnabled,
+            (checked) => {
+                uiState.window = { ...uiState.window, homeIconEnabled: checked };
+                syncHomeIcon();
+                void persistWindowCfg({ homeIconEnabled: checked }, true);
+            }
+        );
+        homeIconRow.dataset.scControl = "homeIconToggle";
+        winSection.appendChild(homeIconRow);
+
+        if (homeIconEnabled) {
+            const picker = document.createElement("div");
+            picker.className = "supercord-hi-picker";
+            for (const st of HOME_ICON_STYLES) {
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.className = "supercord-hi-chip" + (homeIconStyle === st ? " is-selected" : "");
+                chip.setAttribute("aria-pressed", homeIconStyle === st ? "true" : "false");
+                const svg = createHomeIconSvg(st, homeIconAnimate, 34);
+                svg.classList.add("sc-hi-preview");
+                const lbl = document.createElement("span");
+                lbl.textContent = t.homeIconStyles[st] || st;
+                chip.append(svg, lbl);
+                chip.addEventListener("click", () => {
+                    uiState.window = { ...uiState.window, homeIconStyle: st };
+                    syncHomeIcon();
+                    void persistWindowCfg({ homeIconStyle: st }, true);
+                });
+                picker.appendChild(chip);
+            }
+            winSection.appendChild(picker);
+
+            const animRow = createNativeToggleRow(
+                t.homeIconAnimateTitle,
+                t.homeIconAnimateDesc,
+                homeIconAnimate,
+                (checked) => {
+                    uiState.window = { ...uiState.window, homeIconAnimate: checked };
+                    syncHomeIcon();
+                    void persistWindowCfg({ homeIconAnimate: checked }, true);
+                }
+            );
+            animRow.dataset.scControl = "homeIconAnimate";
+            winSection.appendChild(animRow);
+        }
 
         // MotionWM focus slowdown fix (Windows-only; disabled automatically when config.toml is not detected)
         const isWindowsPlatform = uiState.platform === "win32";
@@ -3483,9 +4311,11 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
                     if (res?.ok) {
                         await bridge.restartDiscord?.();
                     } else {
-                        const errMsg = Array.isArray(res?.errors) && res.errors.length
+                        const baseErr = Array.isArray(res?.errors) && res.errors.length
                             ? res.errors.join(" · ")
                             : "Update failed";
+                        const hasPartial = Boolean(res?.updatedPlugins?.length || res?.updatedSelf || res?.pendingRestart);
+                        const errMsg = hasPartial ? `${baseErr} — ${t.toastPartialRestartNote}` : baseErr;
                         lastWinStatusMsg = errMsg;
                         showUpdateToast({ mode: "error", errorText: errMsg });
                     }
@@ -3556,7 +4386,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
 
                 const dot = document.createElement("img");
                 dot.className = "supercord-nav-avatar";
-                dot.src = AUTHOR_AVATAR_URL;
+                dot.src = avatarSrc;
                 dot.alt = "";
                 dot.addEventListener("error", () => dot.remove());
 
@@ -3655,12 +4485,20 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
                 blurEnabled: typeof w.blurEnabled === "boolean" ? w.blurEnabled : (legacyMode === "acrylic" || legacyMode === "mica" || legacyMode === "tabbed"),
                 blurPx: typeof w.blurPx === "number" ? w.blurPx : 14,
                 clearVisionStyle: Boolean(w.clearVisionStyle),
-                preventStartMinimized: w.preventStartMinimized !== false
+                preventStartMinimized: w.preventStartMinimized !== false,
+                homeIconEnabled: Boolean(w.homeIconEnabled),
+                homeIconStyle: HOME_ICON_STYLES.includes(String(w.homeIconStyle || "").toLowerCase())
+                    ? String(w.homeIconStyle).toLowerCase()
+                    : "water",
+                homeIconAnimate: Boolean(w.homeIconAnimate)
             };
             syncGlassModeClass();
+            syncHomeIcon();
         }
         if (data.selfUpdate) uiState.selfUpdate = data.selfUpdate;
         if (typeof data.autoUpdatedThisRun === "boolean") uiState.autoUpdatedThisRun = data.autoUpdatedThisRun;
+        if (typeof data.welcomeShown === "boolean") uiState.welcomeShown = data.welcomeShown;
+        if (Array.isArray(data.lastUpdateErrors)) uiState.lastUpdateErrors = data.lastUpdateErrors;
         if (typeof data.pendingRestart === "boolean") uiState.pendingRestart = data.pendingRestart;
         if (Array.isArray(data.plugins)) {
             uiState.plugins = data.plugins;
@@ -3700,6 +4538,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         const bridge = getNativeBridge();
         if (!bridge || hasFetchedInitialState) return;
         hasFetchedInitialState = true;
+        ensureCachedAvatar();
         try {
             const st = await bridge.getState();
             applyRemoteState(st);
@@ -3730,6 +4569,7 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         ensureSidebarNavItem();
         syncPanelsFadeMask();
         syncTopBarAlert();
+        syncHomeIcon();
         const searchInput = findPluginsSearchInput();
         if (!searchInput) {
             clearHiddenDuplicates();
@@ -3795,6 +4635,9 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         if (!document.getElementById(ALERT_BTN_ID) && getActiveUndismissedAlerts().length > 0) {
             syncTopBarAlert();
         }
+        if (uiState.window?.homeIconEnabled && !document.querySelector(`.${HOME_ICON_LAYER_CLASS}:not(.sc-hi-preview)`)) {
+            syncHomeIcon();
+        }
         const hasDialog = Boolean(document.querySelector('[role="dialog"]'));
         if (!hasDialog && !superCordTabActive) return;
 
@@ -3816,6 +4659,930 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
         observerTimer = setTimeout(runObserverCheck, 180);
     });
 
+    function waitForDiscordCalmReady(maxWaitMs = 7500) {
+        return new Promise((resolve) => {
+            const started = Date.now();
+            let settled = false;
+            const finish = () => {
+                if (settled) return;
+                settled = true;
+                resolve();
+            };
+            const scheduleCalmDelay = () => {
+                setTimeout(() => {
+                    if (typeof window.requestIdleCallback === "function") {
+                        window.requestIdleCallback(() => finish(), { timeout: 600 });
+                    } else {
+                        finish();
+                    }
+                }, 1800);
+            };
+            const check = () => {
+                const bodyReady = Boolean(document.body);
+                const appMounted = bodyReady && Boolean(document.querySelector('nav[class*="guilds_"], [class*="base_"], [class*="loginForm_"]'));
+                if (appMounted || (bodyReady && (Date.now() - started) >= maxWaitMs)) {
+                    scheduleCalmDelay();
+                    return;
+                }
+                setTimeout(check, 220);
+            };
+            check();
+        });
+    }
+
+    async function launchWelcomeOverlayIfNeeded() {
+        if (welcomeLaunched || uiState.welcomeShown || document.getElementById(WELCOME_DIALOG_ID)) return;
+        const engine = window.__SUPERCORD_WELCOME_ENGINE__;
+        if (!engine) return;
+        welcomeLaunched = true;
+
+        // Wait until Discord finishes its initial heavy boot storm so the 3D water animation runs silky smooth
+        await waitForDiscordCalmReady();
+        if (uiState.welcomeShown || !document.body || document.getElementById(WELCOME_DIALOG_ID)) return;
+
+        const t = tr();
+        const reducedMotion = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+
+        try { await engine.ensureOutfitFont?.(); } catch {}
+
+        const dialog = document.createElement("dialog");
+        dialog.id = WELCOME_DIALOG_ID;
+        dialog.className = "sc-welcome-dialog";
+        dialog.setAttribute("aria-label", t.welcomeAria);
+
+        const canvas = document.createElement("canvas");
+        canvas.className = "sc-welcome-canvas";
+        canvas.setAttribute("aria-hidden", "true");
+        dialog.appendChild(canvas);
+
+        const ui = document.createElement("div");
+        ui.className = "sc-welcome-ui";
+
+        // Crisp intro avatar badge shown ONLY during Step A ("S" -> "Savyn")
+        const savynBadge = document.createElement("div");
+        savynBadge.className = "sc-welcome-savyn-badge";
+        const dropRing = document.createElement("div");
+        dropRing.className = "sc-welcome-drop-ring";
+        const avImg = document.createElement("img");
+        avImg.className = "sc-welcome-intro-avatar";
+        avImg.src = avatarSrc;
+        avImg.alt = AUTHOR_NAME;
+        avImg.width = 400;
+        avImg.height = 400;
+        avImg.decoding = "async";
+        avImg.addEventListener("error", () => avImg.remove());
+        dropRing.appendChild(avImg);
+        const creatorLbl = document.createElement("span");
+        creatorLbl.className = "sc-welcome-creator-label";
+        creatorLbl.textContent = t.welcomeCreatorLabel;
+        savynBadge.append(dropRing, creatorLbl);
+
+        // Tagline positioned dynamically right beneath the 3D "SuperCord" text
+        const taglineEl = document.createElement("p");
+        taglineEl.className = "sc-welcome-tagline-mid";
+        taglineEl.textContent = t.welcomeTagline;
+
+        // Crystal-water CTA button centered near bottom (no arrow icon per user request)
+        const ctaWrap = document.createElement("div");
+        ctaWrap.className = "sc-welcome-cta-wrap";
+
+        const ctaBtn = document.createElement("button");
+        ctaBtn.type = "button";
+        ctaBtn.className = "sc-welcome-water-btn";
+        const ctaLabel = document.createElement("span");
+        ctaLabel.textContent = t.welcomeCtaBtn;
+        ctaBtn.appendChild(ctaLabel);
+        ctaWrap.appendChild(ctaBtn);
+
+        // Bottom-left animated creator footer (matches SuperCord website footer)
+        const footerEl = document.createElement("footer");
+        footerEl.className = "sc-welcome-footer";
+        const footerSig = document.createElement("div");
+        footerSig.className = "sc-welcome-sig";
+
+        const footerAvLink = document.createElement("a");
+        footerAvLink.className = "sc-welcome-footer-avatar";
+        footerAvLink.href = AUTHOR_GITHUB_URL;
+        footerAvLink.target = "_blank";
+        footerAvLink.rel = "noopener noreferrer";
+        footerAvLink.setAttribute("aria-label", t.authorTip);
+        footerAvLink.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            getNativeBridge()?.openExternal(AUTHOR_GITHUB_URL);
+        });
+        const footerAvImg = document.createElement("img");
+        footerAvImg.className = "sc-welcome-footer-avatar-img";
+        footerAvImg.src = avatarSrc;
+        footerAvImg.alt = AUTHOR_NAME;
+        footerAvImg.width = 58;
+        footerAvImg.height = 58;
+        footerAvImg.addEventListener("error", () => footerAvLink.remove());
+        footerAvLink.appendChild(footerAvImg);
+
+        const footerCopy = document.createElement("div");
+        footerCopy.className = "sc-welcome-sig-copy";
+        const footerHead = document.createElement("div");
+        footerHead.className = "sc-welcome-sig-head";
+        const footerName = document.createElement("strong");
+        footerName.textContent = "Savyn";
+        const footerHandle = document.createElement("span");
+        footerHandle.textContent = "@MVP-Savyn";
+        footerHead.append(footerName, footerHandle);
+
+        const manifestoBox = document.createElement("div");
+        manifestoBox.className = "sc-welcome-manifesto-box";
+        const manifestoGhost = document.createElement("p");
+        manifestoGhost.className = "sc-welcome-manifesto-ghost";
+        manifestoGhost.setAttribute("aria-hidden", "true");
+        manifestoGhost.textContent = t.welcomeFooterManifesto;
+        const manifestoLive = document.createElement("p");
+        manifestoLive.className = "sc-welcome-manifesto-live";
+        manifestoLive.setAttribute("aria-live", "polite");
+        manifestoBox.append(manifestoGhost, manifestoLive);
+
+        footerCopy.append(footerHead, manifestoBox);
+        footerSig.append(footerAvLink, footerCopy);
+        footerEl.appendChild(footerSig);
+
+        // Plugin activation showcase (revealed when clicking "Activar plugins principales")
+        const pluginsStage = document.createElement("div");
+        pluginsStage.className = "sc-welcome-plugins-stage";
+        pluginsStage.hidden = true;
+
+        const cardsGrid = document.createElement("div");
+        cardsGrid.className = "sc-welcome-cards-grid";
+        pluginsStage.appendChild(cardsGrid);
+
+        const skipBtn = document.createElement("button");
+        skipBtn.type = "button";
+        skipBtn.className = "sc-welcome-skip-btn";
+        skipBtn.textContent = t.welcomeSkipBtn;
+
+        ui.append(savynBadge, taglineEl, ctaWrap, footerEl, pluginsStage, skipBtn);
+        dialog.appendChild(ui);
+        document.body.appendChild(dialog);
+
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else dialog.setAttribute("open", "");
+
+        let stage = null;
+        let tl = null;
+        let closing = false;
+        let showingPlugins = false;
+        let activeVideoDialog = null;
+        const { gsap } = engine;
+
+        try {
+            stage = await engine.createAquaticStage(canvas);
+        } catch (err) {
+            console.warn("[SuperCord Welcome] WebGL fallback active:", err);
+            dialog.classList.add("sc-welcome-dialog-fallback");
+            canvas.remove();
+            const fbHero = document.createElement("div");
+            fbHero.className = "sc-welcome-fallback-hero";
+            const fbTitle = document.createElement("h1");
+            fbTitle.className = "sc-welcome-fallback-title";
+            fbTitle.textContent = "SuperCord";
+            fbHero.appendChild(fbTitle);
+            dialog.insertBefore(fbHero, ui);
+        }
+
+        const disposeVideoDialog = () => {
+            if (!activeVideoDialog) return;
+            const vd = activeVideoDialog;
+            activeVideoDialog = null;
+            const vid = vd.querySelector("video");
+            if (vid) {
+                try {
+                    vid.pause();
+                    vid.removeAttribute("src");
+                    vid.load();
+                } catch {}
+            }
+            try { if (vd.open) vd.close(); } catch {}
+            vd.remove();
+        };
+
+        const openWelcomeVideoModal = (plugin, videoUrl) => {
+            if (!videoUrl || !/^https:\/\//i.test(videoUrl)) return;
+            disposeVideoDialog();
+
+            const vd = document.createElement("dialog");
+            vd.className = "sc-welcome-video-dialog";
+            const titleId = `sc-wvid-title-${normKey(plugin.id)}`;
+            vd.setAttribute("aria-labelledby", titleId);
+
+            const shell = document.createElement("div");
+            shell.className = "sc-welcome-video-shell";
+
+            const head = document.createElement("div");
+            head.className = "sc-welcome-video-head";
+            const hTitle = document.createElement("h2");
+            hTitle.id = titleId;
+            hTitle.className = "sc-welcome-video-title";
+            hTitle.textContent = String(plugin.name || plugin.id);
+
+            const closeVidBtn = document.createElement("button");
+            closeVidBtn.type = "button";
+            closeVidBtn.className = "sc-welcome-video-close";
+            closeVidBtn.setAttribute("aria-label", t.welcomeVideoClose);
+            closeVidBtn.textContent = "×";
+            closeVidBtn.autofocus = true;
+            head.append(hTitle, closeVidBtn);
+
+            const frame = document.createElement("div");
+            frame.className = "sc-welcome-video-frame";
+
+            const video = document.createElement("video");
+            video.className = "sc-welcome-video-el";
+            video.src = videoUrl;
+            video.controls = true;
+            video.autoplay = true;
+            video.loop = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.preload = "metadata";
+            video.setAttribute("playsinline", "");
+            video.setAttribute("aria-label", String(plugin.name || plugin.id));
+
+            video.addEventListener("error", () => {
+                frame.innerHTML = "";
+                const errMsg = document.createElement("p");
+                errMsg.className = "sc-welcome-video-error";
+                errMsg.textContent = t.welcomeVideoError;
+                frame.appendChild(errMsg);
+            });
+
+            frame.appendChild(video);
+            shell.append(head, frame);
+            vd.appendChild(shell);
+            dialog.appendChild(vd);
+            activeVideoDialog = vd;
+
+            closeVidBtn.addEventListener("click", () => disposeVideoDialog());
+            vd.addEventListener("click", (ev) => {
+                if (ev.target === vd) disposeVideoDialog();
+            });
+            vd.addEventListener("cancel", (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                disposeVideoDialog();
+            });
+            vd.addEventListener("close", () => {
+                if (activeVideoDialog === vd) disposeVideoDialog();
+            });
+
+            if (typeof vd.showModal === "function") vd.showModal();
+            else vd.setAttribute("open", "");
+            closeVidBtn.focus?.();
+        };
+
+        const syncFinishButtonLabel = () => {
+            if (showingPlugins) ctaLabel.textContent = t.welcomeDoneBtn;
+        };
+
+        const openSuperCordSettingsAfterWelcome = () => {
+            const tryOpen = () => {
+                const pair = findSettingsSidebarPair();
+                const navBtn = document.getElementById(NAV_ITEM_ID) || pair?.navItem;
+                if (navBtn) {
+                    dispatchClick(navBtn);
+                    return true;
+                }
+                if (pair?.pluginsTab) {
+                    dispatchClick(pair.pluginsTab);
+                    return true;
+                }
+                return false;
+            };
+            if (tryOpen()) return;
+            const gearBtn = document.querySelector(
+                'button[aria-label*="User Settings" i], button[aria-label*="Ajustes de usuario" i], button[aria-label*="Configura" i], button[aria-label*="Paramètres" i]'
+            );
+            if (gearBtn) dispatchClick(gearBtn);
+            let attempts = 0;
+            const poll = setInterval(() => {
+                attempts++;
+                if (tryOpen() || attempts >= 30) {
+                    clearInterval(poll);
+                }
+            }, 100);
+        };
+
+        const closeWelcome = async ({ restart = false, openSettings = false } = {}) => {
+            if (closing) return;
+            closing = true;
+            stopWelcomeTypewriter();
+            window.removeEventListener("resize", syncTaglinePosition);
+            disposeVideoDialog();
+            if (tl) {
+                try { tl.kill(); } catch {}
+                tl = null;
+            }
+            uiState.welcomeShown = true;
+            try { await getNativeBridge()?.markWelcomeShown?.(); } catch {}
+
+            if (restart && getNativeBridge()?.restartDiscord) {
+                await getNativeBridge().restartDiscord().catch(() => {});
+                return;
+            }
+
+            dialog.setAttribute("data-closing", "");
+            const anims = typeof dialog.getAnimations === "function"
+                ? dialog.getAnimations({ subtree: false })
+                : [];
+            if (anims.length > 0) {
+                await Promise.race([
+                    Promise.allSettled(anims.map(a => a.finished)),
+                    new Promise(r => setTimeout(r, 500))
+                ]);
+            } else {
+                await new Promise(r => setTimeout(r, 250));
+            }
+
+            if (stage) {
+                try { stage.stop(); } catch {}
+                stage = null;
+            }
+            try { if (dialog.open) dialog.close(); } catch {}
+            dialog.remove();
+            delete window.__SUPERCORD_WELCOME_ENGINE__;
+
+            if (openSettings) {
+                openSuperCordSettingsAfterWelcome();
+            }
+        };
+
+        const animateCardAlongCurve = (card, idx) => {
+            if (reducedMotion || typeof card.animate !== "function") return;
+            const rect = card.getBoundingClientRect();
+            const vw = Math.max(window.innerWidth || 1, 1);
+            const vh = Math.max(window.innerHeight || 1, 1);
+            const endCx = rect.left + rect.width * 0.5;
+            const endCy = rect.top + rect.height * 0.5;
+
+            // Cubic Bezier mirroring the red back-to-front C-arc in the user's sketch:
+            // emerges behind the right side of "SuperCord", swings wide right, dips forward, lands in slot
+            const p0x = vw * 0.58 - endCx;
+            const p0y = vh * 0.44 - endCy;
+            const p1x = vw * 0.94 - endCx;
+            const p1y = vh * 0.47 - endCy;
+            const p2x = vw * 0.86 - endCx;
+            const p2y = vh * 0.72 - endCy;
+
+            const steps = 20;
+            const frames = [];
+            for (let i = 0; i <= steps; i++) {
+                const u = i / steps;
+                const inv = 1 - u;
+                const x = (inv * inv * inv) * p0x + (3 * inv * inv * u) * p1x + (3 * inv * u * u) * p2x;
+                const y = (inv * inv * inv) * p0y + (3 * inv * inv * u) * p1y + (3 * inv * u * u) * p2y;
+                const z = -420 * (inv * inv);
+                const sc = 0.24 + 0.76 * (1 - inv * inv * inv);
+                const rotY = -44 * (inv * inv);
+                const rotZ = 8 * (inv * inv);
+                const op = u < 0.14 ? (u / 0.14) * 0.72 : (0.72 + ((u - 0.14) / 0.86) * 0.28);
+                frames.push({
+                    offset: u,
+                    opacity: Math.min(1, op),
+                    transform: `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) scale(${sc.toFixed(3)}) rotateY(${rotY.toFixed(1)}deg) rotateZ(${rotZ.toFixed(1)}deg)`
+                });
+            }
+
+            card.animate(frames, {
+                duration: 1080,
+                delay: idx * 170,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                fill: "backwards"
+            });
+        };
+
+        const probeAndAttachPreviewBtn = (plugin, viewBtn) => {
+            const attachUrl = (url) => {
+                if (!url || !/^https:\/\//i.test(url) || !viewBtn.isConnected) return;
+                viewBtn.hidden = false;
+                viewBtn.onclick = (ev) => {
+                    ev.stopPropagation();
+                    openWelcomeVideoModal(plugin, url);
+                };
+            };
+            const cachedUrl = plugin.previewUrl || previewProbeCache.get(plugin.id) || null;
+            if (cachedUrl) {
+                attachUrl(cachedUrl);
+                return;
+            }
+            if (!previewProbeCache.has(plugin.id) && plugin.fullName && getNativeBridge()?.getPluginPreview) {
+                getNativeBridge().getPluginPreview(plugin.id).then((res) => {
+                    const url = (res?.ok && typeof res.previewUrl === "string" && /^https:\/\//i.test(res.previewUrl))
+                        ? res.previewUrl
+                        : null;
+                    previewProbeCache.set(plugin.id, url);
+                    plugin.previewUrl = url;
+                    if (url) attachUrl(url);
+                }).catch(() => {});
+            }
+        };
+
+        let typewriterTimer = null;
+        let typewriterStarted = false;
+        const stopWelcomeTypewriter = () => {
+            if (typewriterTimer) {
+                clearInterval(typewriterTimer);
+                typewriterTimer = null;
+            }
+            manifestoLive.classList.remove("is-typing");
+        };
+        const startWelcomeTypewriter = (text) => {
+            typewriterStarted = true;
+            stopWelcomeTypewriter();
+            const full = String(text || "");
+            if (reducedMotion || !full) {
+                manifestoLive.textContent = full;
+                return;
+            }
+            let idx = 0;
+            manifestoLive.textContent = "";
+            manifestoLive.classList.add("is-typing");
+            typewriterTimer = setInterval(() => {
+                idx += 1;
+                manifestoLive.textContent = full.slice(0, idx);
+                if (idx >= full.length) {
+                    stopWelcomeTypewriter();
+                }
+            }, 18);
+        };
+
+        const computeWelcomePose = () => {
+            const tanHalf = Math.tan(18 * Math.PI / 180);
+            const dVisH = 2 * 6.15 * tanHalf;
+            const wVisH = 2 * 5.95 * tanHalf;
+            const dFit = stage ? (Number(stage.state.discordFitScale) || 1) : 1;
+            const wScale = stage ? (Number(stage.state.wordScale) || 1) : 1;
+
+            // Keep "SuperCord" snug beneath the Discord icon on both vertical & horizontal windows
+            const introDiscordY = 0.68;
+            const introWordY = introDiscordY - (0.825 * dFit + 0.18 + 0.26 * wScale);
+            const introWordBot = introWordY - 0.26 * wScale;
+            const introTagPct = Math.min(75, Math.max(48, (0.5 - (introWordBot / wVisH)) * 100));
+
+            // Showcase pose: lift & shrink both elements to leave generous space for cards + tagline
+            const showcaseDiscordY = 1.28;
+            const showcaseDiscordScale = 0.52;
+            const showcaseWordY = 0.56;
+            const showcaseWordScale = 0.68;
+            const showcaseWordBot = showcaseWordY - 0.26 * wScale * showcaseWordScale;
+            const showcaseTagPct = Math.min(50, Math.max(35, (0.5 - (showcaseWordBot / wVisH)) * 100));
+            const showcaseStageTopPct = Math.min(58, Math.max(44, showcaseTagPct + 6.2));
+
+            return {
+                introDiscordY,
+                introWordY,
+                introTagTop: `calc(${introTagPct.toFixed(2)}% + 12px)`,
+                showcaseDiscordY,
+                showcaseDiscordScale,
+                showcaseWordY,
+                showcaseWordScale,
+                showcaseTagTop: `calc(${showcaseTagPct.toFixed(2)}% + 8px)`,
+                showcaseStageTop: `${showcaseStageTopPct.toFixed(2)}%`
+            };
+        };
+
+        const syncTaglinePosition = () => {
+            if (!stage) {
+                taglineEl.style.top = showingPlugins ? "20%" : "56%";
+                if (showingPlugins) pluginsStage.style.top = "28%";
+                return;
+            }
+            const pose = computeWelcomePose();
+            if (showingPlugins) {
+                taglineEl.style.top = pose.showcaseTagTop;
+                pluginsStage.style.top = pose.showcaseStageTop;
+            } else {
+                taglineEl.style.top = pose.introTagTop;
+                // Keep live wordY snug under Discord logo if resized after intro completes
+                if (stage.state.discordReveal > 0.9 && !tl?.isActive?.()) {
+                    stage.state.discordY = pose.introDiscordY;
+                    stage.state.wordY = pose.introWordY;
+                }
+            }
+        };
+        window.addEventListener("resize", syncTaglinePosition);
+
+        const buildWelcomePluginCard = (plugin) => {
+            const copy = getLocalizedCopy(plugin);
+
+            const card = document.createElement("article");
+            card.className = "sc-welcome-plugin-card";
+            card.dataset.pluginId = plugin.id;
+
+            const top = document.createElement("div");
+            top.className = "sc-welcome-plugin-top";
+
+            let iconWrap = createPluginIconBadge(plugin, "welcome");
+
+            const nameBox = document.createElement("div");
+            nameBox.className = "sc-welcome-plugin-namebox";
+            const nameEl = document.createElement("h3");
+            nameEl.className = "sc-welcome-plugin-name";
+            nameEl.textContent = String(plugin.name || plugin.id);
+            nameBox.appendChild(nameEl);
+
+            let verEl = null;
+            const syncVerBadge = () => {
+                const verTxt = plugin.installedVersion || plugin.latestVersion;
+                if (!verTxt) return;
+                if (!verEl) {
+                    verEl = document.createElement("span");
+                    verEl.className = "sc-welcome-plugin-ver";
+                    nameBox.appendChild(verEl);
+                }
+                verEl.textContent = `v${verTxt}`;
+            };
+            syncVerBadge();
+
+            const statusEl = document.createElement("span");
+            statusEl.className = "sc-welcome-plugin-status";
+            statusEl.hidden = true;
+
+            const sw = document.createElement("button");
+            sw.type = "button";
+            sw.className = "supercord-switch sc-welcome-switch";
+            sw.setAttribute("role", "switch");
+            const syncSwitchVisual = () => {
+                const busy = Boolean(uiState.busyPlugins[plugin.id]);
+                const active = plugin.installed && isPluginEnabledNative(plugin);
+                sw.setAttribute("aria-checked", active ? "true" : "false");
+                sw.setAttribute("aria-label", active ? t.welcomeDeactivateTip(plugin.name || plugin.id) : t.welcomeActivateTip(plugin.name || plugin.id));
+                sw.disabled = busy || (!plugin.installed && !plugin.latestVersion && !getNativeBridge());
+                card.classList.toggle("is-active", active);
+            };
+            syncSwitchVisual();
+
+            sw.addEventListener("click", async () => {
+                if (uiState.busyPlugins[plugin.id]) return;
+                if (!plugin.installed) {
+                    if (!getNativeBridge()?.installPlugin) return;
+                    sw.disabled = true;
+                    statusEl.hidden = false;
+                    statusEl.className = "sc-welcome-plugin-status";
+                    statusEl.textContent = t.welcomeInstalling;
+                    await runPluginAction(plugin.id, "install");
+                    const refreshed = uiState.plugins.find(p => normKey(p.id) === normKey(plugin.id)) || plugin;
+                    plugin.installed = refreshed.installed;
+                    plugin.installedVersion = refreshed.installedVersion;
+                    plugin.enabled = refreshed.enabled;
+                    if (refreshed.icon) {
+                        plugin.icon = refreshed.icon;
+                        const nextIcon = createPluginIconBadge(plugin, "welcome");
+                        if (iconWrap.isConnected) {
+                            iconWrap.replaceWith(nextIcon);
+                            iconWrap = nextIcon;
+                        }
+                    }
+                    syncVerBadge();
+                    const err = uiState.pluginErrors[plugin.id];
+                    if (err) {
+                        statusEl.className = "sc-welcome-plugin-status is-error";
+                        statusEl.textContent = String(err);
+                    } else if (plugin.installed) {
+                        statusEl.className = "sc-welcome-plugin-status is-ok";
+                        statusEl.textContent = t.welcomeInstalledRestart;
+                    }
+                    syncSwitchVisual();
+                    syncFinishButtonLabel();
+                    return;
+                }
+                const next = sw.getAttribute("aria-checked") !== "true";
+                plugin.enabled = next;
+                triggerNativeToggle(plugin, next, null);
+                syncSwitchVisual();
+                syncFinishButtonLabel();
+            });
+
+            top.append(iconWrap, nameBox, sw);
+
+            const desc = document.createElement("p");
+            desc.className = "sc-welcome-plugin-desc";
+            desc.textContent = copy.short;
+
+            const foot = document.createElement("div");
+            foot.className = "sc-welcome-plugin-foot";
+
+            const viewBtn = document.createElement("button");
+            viewBtn.type = "button";
+            viewBtn.className = "sc-welcome-view-btn";
+            viewBtn.title = t.welcomeViewTip;
+            viewBtn.hidden = true;
+            const playIcon = createSvgIcon("play");
+            playIcon.setAttribute("width", "13");
+            playIcon.setAttribute("height", "13");
+            const viewTxt = document.createElement("span");
+            viewTxt.textContent = t.welcomeViewBtn;
+            viewBtn.append(playIcon, viewTxt);
+            probeAndAttachPreviewBtn(plugin, viewBtn);
+
+            foot.append(statusEl, viewBtn);
+            card.append(top, desc, foot);
+            attachCardTilt3D(card, 7);
+            return card;
+        };
+
+        const renderWelcomeCards = ({ loading = false } = {}) => {
+            cardsGrid.innerHTML = "";
+            const corePlugins = uiState.plugins.filter(p => !p.external);
+            const list = corePlugins.length > 0 ? corePlugins : uiState.plugins;
+
+            if (!list.length) {
+                const msg = document.createElement("p");
+                msg.className = "sc-welcome-plugins-empty";
+                msg.textContent = (loading || !hasFetchedInitialState) ? t.welcomeLoadingPlugins : t.welcomeNoPlugins;
+                cardsGrid.appendChild(msg);
+                return;
+            }
+
+            const renderedCards = list.map((plugin) => {
+                const c = buildWelcomePluginCard(plugin);
+                cardsGrid.appendChild(c);
+                return c;
+            });
+
+            // Wait one frame so final layout rects are computed before sampling the Bezier arc
+            requestAnimationFrame(() => {
+                if (closing || !cardsGrid.isConnected) return;
+                renderedCards.forEach((c, idx) => animateCardAlongCurve(c, idx));
+            });
+        };
+
+        const revealPluginsShowcase = async () => {
+            if (showingPlugins || closing) return;
+            showingPlugins = true;
+
+            // Stop intro timeline cleanly so nothing fights the showcase transition
+            if (tl) {
+                try { tl.kill(); } catch {}
+                tl = null;
+            }
+            gsap.killTweensOf?.([savynBadge, ctaWrap, taglineEl, footerEl, footerAvLink, footerCopy]);
+
+            skipBtn.hidden = true;
+            skipBtn.style.display = "none";
+            savynBadge.hidden = true;
+            savynBadge.style.display = "none";
+            savynBadge.style.opacity = "0";
+
+            // Keep the bottom-left manifesto footer & same CTA button visible in-place
+            ctaWrap.style.opacity = "1";
+            ctaWrap.style.transform = "translate(-50%, 0)";
+            ctaWrap.classList.add("is-ready");
+            ctaLabel.textContent = t.welcomeDoneBtn;
+            footerEl.style.opacity = "1";
+            footerAvLink.style.opacity = "1";
+            footerAvLink.style.transform = "scale(1)";
+            footerCopy.style.opacity = "1";
+            footerCopy.style.transform = "translate(0, 0)";
+            if (!typewriterStarted) {
+                startWelcomeTypewriter(t.welcomeFooterManifesto);
+            }
+
+            const pose = computeWelcomePose();
+            pluginsStage.style.top = pose.showcaseStageTop;
+
+            // Finish any mid-flight intro reveal cleanly, then shrink & lift logo + "SuperCord" + tagline together
+            if (stage) {
+                const st = stage.state;
+                st.sReveal = 1;
+                st.sShiftProgress = 1;
+                st.sPulse = 0;
+                st.goldMorph = 1;
+                st.savynProgress.fill(0);
+                st.supercordProgress.fill(1);
+                st.discordReveal = 1;
+                st.discordWaterMorph = 1;
+                st.sSlosh = Math.min(st.sSlosh, 0.14);
+                st.discordSlosh = Math.min(st.discordSlosh, 0.16);
+
+                const targetPose = {
+                    discordY: pose.showcaseDiscordY,
+                    discordCustomScale: pose.showcaseDiscordScale,
+                    wordY: pose.showcaseWordY,
+                    wordCustomScale: pose.showcaseWordScale
+                };
+                if (reducedMotion) {
+                    Object.assign(st, targetPose);
+                    taglineEl.style.top = pose.showcaseTagTop;
+                    gsap.set(taglineEl, { opacity: 1, scale: 0.92 });
+                    try { stage.renderStatic(); } catch {}
+                } else {
+                    gsap.to(st, {
+                        ...targetPose,
+                        duration: 0.85,
+                        ease: "power3.inOut"
+                    });
+                    gsap.to(taglineEl, {
+                        top: pose.showcaseTagTop,
+                        opacity: 1,
+                        scale: 0.92,
+                        duration: 0.85,
+                        ease: "power3.inOut"
+                    });
+                }
+            } else {
+                taglineEl.style.top = pose.showcaseTagTop;
+                taglineEl.style.opacity = "1";
+                pluginsStage.style.top = "28%";
+            }
+
+            dialog.classList.add("sc-welcome-plugins-open");
+
+            const markCurveDone = (count) => {
+                if (reducedMotion || count <= 0) return;
+                pluginsStage.classList.add("is-animating");
+                const totalMs = 1080 + Math.max(0, count - 1) * 170 + 120;
+                setTimeout(() => {
+                    if (pluginsStage.isConnected) pluginsStage.classList.remove("is-animating");
+                }, totalMs);
+            };
+
+            // Ensure plugin catalog is loaded before building cards if starting from empty state
+            if (!uiState.plugins.length && getNativeBridge()?.checkUpdates) {
+                pluginsStage.hidden = false;
+                renderWelcomeCards({ loading: true });
+                try {
+                    const discovered = await getNativeBridge().checkUpdates({ force: false });
+                    applyRemoteState(discovered);
+                    if (!uiState.plugins.length) {
+                        const forced = await getNativeBridge().checkUpdates({ force: true });
+                        applyRemoteState(forced);
+                    }
+                } catch {}
+                if (closing || !pluginsStage.isConnected) return;
+                renderWelcomeCards();
+                markCurveDone(cardsGrid.querySelectorAll(".sc-welcome-plugin-card").length);
+            } else {
+                pluginsStage.hidden = false;
+                renderWelcomeCards();
+                markCurveDone(cardsGrid.querySelectorAll(".sc-welcome-plugin-card").length);
+                void refreshInitialState();
+            }
+        };
+
+        ctaBtn.addEventListener("click", () => {
+            if (showingPlugins) {
+                void closeWelcome({ openSettings: true });
+                return;
+            }
+            void revealPluginsShowcase();
+        });
+        skipBtn.addEventListener("click", () => { void closeWelcome({ restart: false }); });
+        dialog.addEventListener("cancel", (ev) => {
+            ev.preventDefault();
+            if (activeVideoDialog) {
+                disposeVideoDialog();
+                return;
+            }
+            void closeWelcome({ restart: false });
+        });
+
+        // Exact choreography from docs/js/app.js playIntro() (crisp 400px avatar + dynamic vertical spacing)
+        if (!stage) {
+            savynBadge.style.opacity = "0";
+            syncTaglinePosition();
+            taglineEl.style.opacity = "1";
+            ctaWrap.style.opacity = "1";
+            ctaWrap.style.transform = "translate(-50%, 0)";
+            ctaWrap.classList.add("is-ready");
+            footerEl.style.opacity = "1";
+            footerAvLink.style.opacity = "1";
+            footerCopy.style.opacity = "1";
+            startWelcomeTypewriter(t.welcomeFooterManifesto);
+            ctaBtn.focus?.();
+            return;
+        }
+
+        const s = stage.state;
+        s.exitFade = 0;
+        s.discordCustomScale = 1.0;
+        s.wordCustomScale = 1.0;
+        const initPose = computeWelcomePose();
+
+        if (reducedMotion) {
+            s.sReveal = 1;
+            s.sShiftProgress = 1;
+            s.sSlosh = 0.08;
+            s.sPulse = 0;
+            s.goldMorph = 1;
+            s.wordY = initPose.introWordY;
+            s.savynProgress.fill(0);
+            s.supercordProgress.fill(1);
+            s.discordReveal = 1;
+            s.discordWaterMorph = 1;
+            s.discordSlosh = 0.08;
+            s.discordY = initPose.introDiscordY;
+            stage.renderStatic();
+            syncTaglinePosition();
+            gsap.set(savynBadge, { opacity: 0, xPercent: -50, y: 0 });
+            gsap.set(taglineEl, { opacity: 1, xPercent: -50, y: 0 });
+            gsap.set(ctaWrap, { opacity: 1, xPercent: -50, y: 0 });
+            gsap.set([footerEl, footerAvLink, footerCopy], { opacity: 1, x: 0, scale: 1 });
+            manifestoLive.textContent = t.welcomeFooterManifesto;
+            ctaWrap.classList.add("is-ready");
+            ctaBtn.focus?.();
+            return;
+        }
+
+        gsap.ticker?.lagSmoothing?.(300, 16);
+        // Pre-compile WebGL shaders & prime the transmission FBO before starting frame 0
+        try { stage.renderWarmup?.(); } catch {}
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (closing || !dialog.isConnected) return;
+
+        stage.start();
+        const pose = computeWelcomePose();
+        syncTaglinePosition();
+        s.wordY = pose.introWordY;
+        s.goldMorph = 0;
+        s.sReveal = 0;
+        s.sShiftProgress = 0;
+        s.sSlosh = 0.45;
+        s.sPulse = 0;
+        s.savynProgress.fill(0);
+        s.supercordProgress.fill(0);
+        s.discordReveal = 0;
+        s.discordWaterMorph = 0;
+        s.discordSlosh = 0;
+        s.discordY = pose.introDiscordY;
+
+        // Place crisp avatar badge centered cleanly above "Savyn" at current wordY
+        const wVisH = 2 * 5.95 * Math.tan(18 * Math.PI / 180);
+        const savynTopPct = Math.max(40, Math.min(62, (0.5 - ((pose.introWordY + 0.26 * (Number(s.wordScale) || 1)) / wVisH)) * 100));
+        savynBadge.style.bottom = `calc(${(100 - savynTopPct).toFixed(1)}% + 20px)`;
+
+        gsap.set(savynBadge, { opacity: 0, xPercent: -50, y: 16, scale: 0.9 });
+        gsap.set(taglineEl, { opacity: 0, xPercent: -50, y: 12 });
+        gsap.set(ctaWrap, { opacity: 0, xPercent: -50, y: 14 });
+        gsap.set(footerEl, { opacity: 0 });
+        gsap.set(footerAvLink, { opacity: 0, scale: 0.9 });
+        gsap.set(footerCopy, { opacity: 0, x: -10 });
+
+        tl = gsap.timeline();
+
+        // Step A (0.0s -> 2.1s): crisp GitHub avatar + "creador:" + liquid "S" -> "Savyn"
+        tl.to(savynBadge, { opacity: 1, y: 0, scale: 1, duration: 0.58, ease: "power3.out" }, 0.08)
+            .to(s, { sReveal: 1, duration: 0.65, ease: "back.out(1.45)" }, 0.14)
+            .to(s, { sSlosh: 0.12, duration: 0.7, ease: "power2.out" }, 0.42)
+            .add(() => stage?.spawnSplash(0, pose.introWordY, 0.25, 8, 1.15, 0.62), 0.48)
+            .to(s, { sShiftProgress: -1, sPulse: 0.8, sSlosh: 0.75, duration: 0.72, ease: "power3.out" }, 0.48)
+            .to(s, { sPulse: 0, sSlosh: 0.1, duration: 0.5, ease: "power2.out" }, 0.9);
+
+        s.savynProgress.forEach((_, idx) => {
+            tl.to(s.savynProgress, { [idx]: 1, duration: 0.76, ease: "back.out(1.45)" }, 0.5 + idx * 0.068);
+        });
+
+        // Step B (1.95s -> 3.0s): avatar fades out, "avyn" collapses to "S", Blurple Discord enters
+        tl.to(savynBadge, { opacity: 0, y: -16, scale: 0.92, duration: 0.44, ease: "power2.inOut" }, 1.95);
+        for (let i = s.savynProgress.length - 1; i >= 0; i--) {
+            tl.to(s.savynProgress, { [i]: 0, duration: 0.34, ease: "power2.in" }, 1.98 + (s.savynProgress.length - 1 - i) * 0.04);
+        }
+        tl.to(s, { sShiftProgress: 0, wordY: pose.introWordY, sPulse: 0.95, sSlosh: 0.88, duration: 0.68, ease: "power3.inOut" }, 2.1)
+            .to(s, { sPulse: 0, sSlosh: 0.1, duration: 0.48, ease: "power2.out" }, 2.6)
+            .to(s, { discordReveal: 1, duration: 0.62, ease: "back.out(1.25)" }, 2.34);
+
+        // Step C (3.12s -> 4.77s): Sea water floods Discord from top-right with golden sparkles + "SuperCord"
+        tl.add(() => stage?.spawnSplash(0.72, pose.introDiscordY + 0.50, 0.18, 12, 1.9, 1.25), 3.12)
+            .to(s, { discordWaterMorph: 1, discordSlosh: 1.15, duration: 1.65, ease: "sine.inOut" }, 3.12)
+            .to(s, { discordSlosh: 0.14, duration: 1.0, ease: "power2.out" }, 4.35)
+            .to(s, { goldMorph: 1, duration: 1.05, ease: "power2.inOut" }, 3.18)
+            .add(() => stage?.spawnSplash(0, pose.introWordY, 0.25, 10, 1.65, 0.82), 3.25)
+            .to(s, { sShiftProgress: 1, sPulse: 0.9, sSlosh: 0.9, duration: 0.78, ease: "power3.out" }, 3.22)
+            .to(s, { sPulse: 0, sSlosh: 0.1, duration: 0.55, ease: "power2.out" }, 3.82);
+
+        s.supercordProgress.forEach((_, idx) => {
+            tl.to(s.supercordProgress, { [idx]: 1, duration: 0.74, ease: "back.out(1.42)" }, 3.24 + idx * 0.052);
+        });
+
+        // Step D: Tagline rises beneath "SuperCord", button fades in, footer types manifesto
+        tl.add(() => syncTaglinePosition(), 4.18)
+            .to(taglineEl, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, 4.22)
+            .to(
+                ctaWrap,
+                {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.52,
+                    ease: "power3.out",
+                    onStart: () => {
+                        ctaWrap.classList.add("is-ready");
+                        ctaBtn.focus?.();
+                    }
+                },
+                4.56
+            )
+            .to(footerEl, { opacity: 1, duration: 0.35, ease: "power2.out" }, 4.62)
+            .to(footerAvLink, { opacity: 1, scale: 1, duration: 0.42, ease: "power2.out" }, 4.66)
+            .to(footerCopy, { opacity: 1, x: 0, duration: 0.36, ease: "power2.out" }, 4.78)
+            .add(() => startWelcomeTypewriter(t.welcomeFooterManifesto), 4.86);
+    }
+
     function start() {
         syncGlassModeClass();
         window.addEventListener("resize", () => syncPanelsFadeMask());
@@ -3831,9 +5598,18 @@ html[data-sc-per-panel="1"] .supercord-settings-dialog {
                 scheduleSync();
             }, { once: true });
         }
-        // Check for updates in the background shortly after Discord starts so the
-        // 10s bottom-right notification & auto-update work even without opening Plugins.
+        // Check for updates in the background shortly after Discord starts and periodically
+        // so the 10s bottom-right notification & auto-update work even during long sessions.
+        ensureCachedAvatar();
+        if (!uiState.welcomeShown && window.__SUPERCORD_WELCOME_ENGINE__) {
+            void launchWelcomeOverlayIfNeeded();
+        }
         setTimeout(() => { void refreshInitialState(); }, 3000);
+        setInterval(() => {
+            if (!uiState.checking && !uiState.updatingAll) {
+                void runCheckUpdates(false);
+            }
+        }, UPDATE_CHECK_INTERVAL_MS);
         console.log(`[SuperCord Manager] UI v${uiState.version} (${uiState.lang}) inicializada.`);
     }
 

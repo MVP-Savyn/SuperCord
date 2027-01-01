@@ -7,6 +7,8 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { Transform } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
 const zlib = require("node:zlib");
 
 const SIG_LOCAL = 0x04034b50;
@@ -14,6 +16,7 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_EOCD = 0x06054b50;
 const MAX_ENTRIES = 5000;
 const MAX_TOTAL_BYTES = 500 * 1024 * 1024; // 500 MB safety ceiling
+const MAX_CD_BYTES = 32 * 1024 * 1024; // 32 MB Central Directory ceiling
 
 const CRC_TABLE = (() => {
     const t = new Uint32Array(256);
@@ -27,12 +30,16 @@ const CRC_TABLE = (() => {
     return t;
 })();
 
-function crc32(buf) {
-    let crc = 0xffffffff;
+function crc32Update(crc, buf) {
+    let c = crc >>> 0;
     for (let i = 0; i < buf.length; i++) {
-        crc = CRC_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+        c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
     }
-    return (crc ^ 0xffffffff) >>> 0;
+    return c >>> 0;
+}
+
+function crc32(buf) {
+    return (crc32Update(0xffffffff, buf) ^ 0xffffffff) >>> 0;
 }
 
 function findEocdOffset(buf) {
@@ -74,55 +81,41 @@ function sanitizeZipEntryPath(rawName) {
     };
 }
 
-function parseCentralDirectory(buf) {
-    if (!Buffer.isBuffer(buf) || buf.length < 22) {
-        throw new Error("Invalid ZIP file: too small.");
-    }
-    const eocdOffset = findEocdOffset(buf);
-    if (eocdOffset < 0) {
-        throw new Error("Invalid ZIP file: End of Central Directory not found.");
-    }
-    const entryCount = buf.readUInt16LE(eocdOffset + 10);
-    const cdSize = buf.readUInt32LE(eocdOffset + 12);
-    const cdOffset = buf.readUInt32LE(eocdOffset + 16);
-
+function parseCentralDirectorySlice(cdBuf, entryCount, cdSize, cdOffset) {
     if (entryCount > MAX_ENTRIES) {
         throw new Error(`ZIP contains too many entries (${entryCount} > ${MAX_ENTRIES}).`);
-    }
-    if (cdOffset + cdSize > eocdOffset) {
-        throw new Error("Invalid ZIP file: Central Directory exceeds archive bounds.");
     }
 
     const entries = [];
     const seenPaths = new Set();
-    let pos = cdOffset;
+    let pos = 0;
     let totalDeclaredBytes = 0;
 
     for (let i = 0; i < entryCount; i++) {
-        if (pos + 46 > cdOffset + cdSize || buf.readUInt32LE(pos) !== SIG_CENTRAL) {
+        if (pos + 46 > cdSize || cdBuf.readUInt32LE(pos) !== SIG_CENTRAL) {
             throw new Error(`Invalid ZIP file: corrupt Central Directory entry at index ${i}.`);
         }
-        const flags = buf.readUInt16LE(pos + 8);
-        const method = buf.readUInt16LE(pos + 10);
-        const expectedCrc = buf.readUInt32LE(pos + 16);
-        const compSize = buf.readUInt32LE(pos + 20);
-        const uncompSize = buf.readUInt32LE(pos + 24);
-        const nameLen = buf.readUInt16LE(pos + 28);
-        const extraLen = buf.readUInt16LE(pos + 30);
-        const commentLen = buf.readUInt16LE(pos + 32);
-        const extAttrs = buf.readUInt32LE(pos + 38);
-        const localOffset = buf.readUInt32LE(pos + 42);
+        const flags = cdBuf.readUInt16LE(pos + 8);
+        const method = cdBuf.readUInt16LE(pos + 10);
+        const expectedCrc = cdBuf.readUInt32LE(pos + 16);
+        const compSize = cdBuf.readUInt32LE(pos + 20);
+        const uncompSize = cdBuf.readUInt32LE(pos + 24);
+        const nameLen = cdBuf.readUInt16LE(pos + 28);
+        const extraLen = cdBuf.readUInt16LE(pos + 30);
+        const commentLen = cdBuf.readUInt16LE(pos + 32);
+        const extAttrs = cdBuf.readUInt32LE(pos + 38);
+        const localOffset = cdBuf.readUInt32LE(pos + 42);
 
         const nameStart = pos + 46;
         const nameEnd = nameStart + nameLen;
-        if (nameEnd > cdOffset + cdSize) {
+        if (nameEnd > cdSize) {
             throw new Error("Invalid ZIP file: truncated entry name.");
         }
         if (flags & 0x0001) {
             throw new Error("Invalid ZIP file: encrypted entries are not supported.");
         }
         const isUtf8 = Boolean(flags & 0x0800);
-        const rawName = buf.toString(isUtf8 ? "utf8" : "latin1", nameStart, nameEnd);
+        const rawName = cdBuf.toString(isUtf8 ? "utf8" : "latin1", nameStart, nameEnd);
         const { isDir, relPath } = sanitizeZipEntryPath(rawName);
         if (relPath && !isDir) {
             const normKey = relPath.toLowerCase();
@@ -165,74 +158,264 @@ function parseCentralDirectory(buf) {
     return { entries, cdOffset };
 }
 
+function readExactSync(fd, size, position) {
+    const out = Buffer.allocUnsafe(size);
+    let offset = 0;
+    while (offset < size) {
+        const read = fs.readSync(fd, out, offset, size - offset, position + offset);
+        if (read <= 0) throw new Error("Invalid ZIP file: unexpected end of file.");
+        offset += read;
+    }
+    return out;
+}
+
+function parseCentralDirectoryFromFd(fd, fileSize) {
+    if (fileSize < 22) {
+        throw new Error("Invalid ZIP file: too small.");
+    }
+    const tailSize = Math.min(fileSize, 65557);
+    const tailOffset = fileSize - tailSize;
+    const tailBuf = readExactSync(fd, tailSize, tailOffset);
+    const eocdOffset = findEocdOffset(tailBuf);
+    if (eocdOffset < 0) {
+        throw new Error("Invalid ZIP file: End of Central Directory not found.");
+    }
+    const entryCount = tailBuf.readUInt16LE(eocdOffset + 10);
+    const cdSize = tailBuf.readUInt32LE(eocdOffset + 12);
+    const cdOffset = tailBuf.readUInt32LE(eocdOffset + 16);
+    const absEocdOffset = tailOffset + eocdOffset;
+
+    if (cdSize > MAX_CD_BYTES) {
+        throw new Error("Invalid ZIP file: Central Directory exceeds size limit.");
+    }
+    if (cdOffset + cdSize > absEocdOffset) {
+        throw new Error("Invalid ZIP file: Central Directory exceeds archive bounds.");
+    }
+    const cdBuf = cdSize > 0 ? readExactSync(fd, cdSize, cdOffset) : Buffer.alloc(0);
+    return parseCentralDirectorySlice(cdBuf, entryCount, cdSize, cdOffset);
+}
+
+function parseCentralDirectory(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < 22) {
+        throw new Error("Invalid ZIP file: too small.");
+    }
+    const eocdOffset = findEocdOffset(buf);
+    if (eocdOffset < 0) {
+        throw new Error("Invalid ZIP file: End of Central Directory not found.");
+    }
+    const entryCount = buf.readUInt16LE(eocdOffset + 10);
+    const cdSize = buf.readUInt32LE(eocdOffset + 12);
+    const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+
+    if (cdSize > MAX_CD_BYTES) {
+        throw new Error("Invalid ZIP file: Central Directory exceeds size limit.");
+    }
+    if (cdOffset + cdSize > eocdOffset) {
+        throw new Error("Invalid ZIP file: Central Directory exceeds archive bounds.");
+    }
+    return parseCentralDirectorySlice(buf.subarray(cdOffset, cdOffset + cdSize), entryCount, cdSize, cdOffset);
+}
+
+function applyUnixExecPerm(targetPath, entry) {
+    if (process.platform === "win32") return;
+    const isExec = (entry.unixMode & 0o111) !== 0 || /(^|\/)bin\//i.test(entry.relPath);
+    if (isExec) {
+        try { fs.chmodSync(targetPath, 0o755); } catch {}
+    }
+}
+
 /**
- * Validates and extracts a .zip file cleanly into destDir.
- * Verifies local headers, CRC-32, uncompressed lengths, and anti-Zip-Slip on every entry.
+ * Validates and extracts a .zip file synchronously using fd-based reads
+ * (avoids loading the entire archive into RAM at once).
  */
 function extractZipSafe(zipPath, destDir) {
-    const buf = fs.readFileSync(zipPath);
-    const { entries, cdOffset } = parseCentralDirectory(buf);
+    const fd = fs.openSync(zipPath, "r");
+    try {
+        const fileSize = fs.fstatSync(fd).size;
+        const { entries, cdOffset } = parseCentralDirectoryFromFd(fd, fileSize);
+        const resolvedDest = path.resolve(destDir);
+        fs.mkdirSync(resolvedDest, { recursive: true });
+
+        let extractedFiles = 0;
+        let totalBytes = 0;
+        const localHdr = Buffer.allocUnsafe(30);
+
+        for (const entry of entries) {
+            if (!entry.relPath) continue;
+            const targetPath = path.resolve(resolvedDest, entry.relPath);
+            if (targetPath !== resolvedDest && !targetPath.startsWith(resolvedDest + path.sep)) {
+                throw new Error(`Zip Slip blocked (escaped destination): ${entry.rawName}`);
+            }
+
+            if (entry.isDir) {
+                fs.mkdirSync(targetPath, { recursive: true });
+                continue;
+            }
+
+            const lo = entry.localOffset;
+            if (lo + 30 > cdOffset) {
+                throw new Error(`Invalid ZIP file: corrupt local header for ${entry.rawName}`);
+            }
+            const hdrRead = fs.readSync(fd, localHdr, 0, 30, lo);
+            if (hdrRead !== 30 || localHdr.readUInt32LE(0) !== SIG_LOCAL) {
+                throw new Error(`Invalid ZIP file: corrupt local header for ${entry.rawName}`);
+            }
+            const localNameLen = localHdr.readUInt16LE(26);
+            const localExtraLen = localHdr.readUInt16LE(28);
+            const dataStart = lo + 30 + localNameLen + localExtraLen;
+            const dataEnd = dataStart + entry.compSize;
+            if (dataEnd > cdOffset) {
+                throw new Error(`Invalid ZIP file: truncated data for ${entry.rawName}`);
+            }
+
+            const compData = entry.compSize > 0 ? readExactSync(fd, entry.compSize, dataStart) : Buffer.alloc(0);
+            let plainData;
+            if (entry.method === 0) {
+                plainData = compData;
+            } else {
+                const remaining = Math.max(0, MAX_TOTAL_BYTES - totalBytes);
+                const maxOut = Math.min(entry.uncompSize + 1, remaining);
+                plainData = zlib.inflateRawSync(compData, { maxOutputLength: maxOut });
+            }
+
+            if (plainData.length !== entry.uncompSize) {
+                throw new Error(`ZIP integrity check failed (size mismatch) for ${entry.rawName}`);
+            }
+            if (crc32(plainData) !== entry.expectedCrc) {
+                throw new Error(`ZIP integrity check failed (CRC-32 mismatch) for ${entry.rawName}`);
+            }
+
+            totalBytes += plainData.length;
+            if (totalBytes > MAX_TOTAL_BYTES) {
+                throw new Error("ZIP exceeds maximum allowed extracted size.");
+            }
+
+            fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+            fs.writeFileSync(targetPath, plainData);
+            applyUnixExecPerm(targetPath, entry);
+            extractedFiles++;
+        }
+
+        return {
+            entries: entries.length,
+            extractedFiles,
+            totalBytes
+        };
+    } finally {
+        try { fs.closeSync(fd); } catch {}
+    }
+}
+
+/**
+ * Validates and extracts a .zip file asynchronously using streaming decompression
+ * and incremental CRC-32 verification so large archives keep low RAM usage.
+ */
+async function extractZipSafeAsync(zipPath, destDir) {
+    const fd = fs.openSync(zipPath, "r");
+    let entries;
+    let cdOffset;
+    const entryMeta = [];
+    try {
+        const fileSize = fs.fstatSync(fd).size;
+        ({ entries, cdOffset } = parseCentralDirectoryFromFd(fd, fileSize));
+        const localHdr = Buffer.allocUnsafe(30);
+        for (const entry of entries) {
+            if (!entry.relPath || entry.isDir) {
+                entryMeta.push({ entry, dataStart: 0, dataEnd: 0 });
+                continue;
+            }
+            const lo = entry.localOffset;
+            if (lo + 30 > cdOffset) {
+                throw new Error(`Invalid ZIP file: corrupt local header for ${entry.rawName}`);
+            }
+            const hdrRead = fs.readSync(fd, localHdr, 0, 30, lo);
+            if (hdrRead !== 30 || localHdr.readUInt32LE(0) !== SIG_LOCAL) {
+                throw new Error(`Invalid ZIP file: corrupt local header for ${entry.rawName}`);
+            }
+            const localNameLen = localHdr.readUInt16LE(26);
+            const localExtraLen = localHdr.readUInt16LE(28);
+            const dataStart = lo + 30 + localNameLen + localExtraLen;
+            const dataEnd = dataStart + entry.compSize;
+            if (dataEnd > cdOffset) {
+                throw new Error(`Invalid ZIP file: truncated data for ${entry.rawName}`);
+            }
+            entryMeta.push({ entry, dataStart, dataEnd });
+        }
+    } finally {
+        try { fs.closeSync(fd); } catch {}
+    }
+
     const resolvedDest = path.resolve(destDir);
     fs.mkdirSync(resolvedDest, { recursive: true });
-
     let extractedFiles = 0;
     let totalBytes = 0;
 
-    for (const entry of entries) {
+    for (const { entry, dataStart, dataEnd } of entryMeta) {
         if (!entry.relPath) continue;
         const targetPath = path.resolve(resolvedDest, entry.relPath);
         if (targetPath !== resolvedDest && !targetPath.startsWith(resolvedDest + path.sep)) {
             throw new Error(`Zip Slip blocked (escaped destination): ${entry.rawName}`);
         }
-
         if (entry.isDir) {
             fs.mkdirSync(targetPath, { recursive: true });
             continue;
         }
 
-        const lo = entry.localOffset;
-        if (lo + 30 > cdOffset || buf.readUInt32LE(lo) !== SIG_LOCAL) {
-            throw new Error(`Invalid ZIP file: corrupt local header for ${entry.rawName}`);
-        }
-        const localNameLen = buf.readUInt16LE(lo + 26);
-        const localExtraLen = buf.readUInt16LE(lo + 28);
-        const dataStart = lo + 30 + localNameLen + localExtraLen;
-        const dataEnd = dataStart + entry.compSize;
-        if (dataEnd > cdOffset) {
-            throw new Error(`Invalid ZIP file: truncated data for ${entry.rawName}`);
-        }
-
-        const compData = buf.subarray(dataStart, dataEnd);
-        let plainData;
-        if (entry.method === 0) {
-            plainData = compData;
-        } else {
-            const remaining = Math.max(0, MAX_TOTAL_BYTES - totalBytes);
-            const maxOut = Math.min(entry.uncompSize + 1, remaining);
-            plainData = zlib.inflateRawSync(compData, { maxOutputLength: maxOut });
-        }
-
-        if (plainData.length !== entry.uncompSize) {
-            throw new Error(`ZIP integrity check failed (size mismatch) for ${entry.rawName}`);
-        }
-        if (crc32(plainData) !== entry.expectedCrc) {
-            throw new Error(`ZIP integrity check failed (CRC-32 mismatch) for ${entry.rawName}`);
-        }
-
-        totalBytes += plainData.length;
-        if (totalBytes > MAX_TOTAL_BYTES) {
-            throw new Error("ZIP exceeds maximum allowed extracted size.");
-        }
-
         fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-        fs.writeFileSync(targetPath, plainData);
-
-        if (process.platform !== "win32") {
-            const isExec = (entry.unixMode & 0o111) !== 0 || /(^|\/)bin\//i.test(entry.relPath);
-            if (isExec) {
-                try { fs.chmodSync(targetPath, 0o755); } catch {}
+        if (entry.compSize === 0) {
+            if (entry.method !== 0) {
+                throw new Error(`Invalid ZIP file: empty compressed stream for ${entry.rawName}`);
             }
+            if (entry.uncompSize !== 0) {
+                throw new Error(`ZIP integrity check failed (size mismatch) for ${entry.rawName}`);
+            }
+            if ((0xffffffff ^ 0xffffffff) >>> 0 !== entry.expectedCrc) {
+                throw new Error(`ZIP integrity check failed (CRC-32 mismatch) for ${entry.rawName}`);
+            }
+            fs.writeFileSync(targetPath, Buffer.alloc(0));
+            applyUnixExecPerm(targetPath, entry);
+            extractedFiles++;
+            continue;
         }
+
+        let crcState = 0xffffffff;
+        let written = 0;
+        const verifier = new Transform({
+            transform(chunk, _enc, cb) {
+                written += chunk.length;
+                if (written > entry.uncompSize || (totalBytes + written) > MAX_TOTAL_BYTES) {
+                    return cb(new Error(`ZIP integrity check failed (size exceeded) for ${entry.rawName}`));
+                }
+                crcState = crc32Update(crcState, chunk);
+                cb(null, chunk);
+            },
+            flush(cb) {
+                if (written !== entry.uncompSize) {
+                    return cb(new Error(`ZIP integrity check failed (size mismatch) for ${entry.rawName}`));
+                }
+                const actualCrc = (crcState ^ 0xffffffff) >>> 0;
+                if (actualCrc !== entry.expectedCrc) {
+                    return cb(new Error(`ZIP integrity check failed (CRC-32 mismatch) for ${entry.rawName}`));
+                }
+                cb();
+            }
+        });
+
+        try {
+            const readStream = fs.createReadStream(zipPath, { start: dataStart, end: dataEnd - 1 });
+            const writeStream = fs.createWriteStream(targetPath);
+            if (entry.method === 0) {
+                await pipeline(readStream, verifier, writeStream);
+            } else {
+                await pipeline(readStream, zlib.createInflateRaw(), verifier, writeStream);
+            }
+        } catch (err) {
+            try { if (fs.existsSync(targetPath)) fs.unlinkSync(targetPath); } catch {}
+            throw err;
+        }
+
+        totalBytes += written;
+        applyUnixExecPerm(targetPath, entry);
         extractedFiles++;
     }
 
@@ -247,5 +430,6 @@ module.exports = {
     crc32,
     sanitizeZipEntryPath,
     parseCentralDirectory,
-    extractZipSafe
+    extractZipSafe,
+    extractZipSafeAsync
 };

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. 0.2.1)"
+        description: "Release version (e.g. 0.2.2)"
         required: false
-        default: "0.2.1"
+        default: "0.2.2"
 
 permissions:
   contents: write
@@ -33,7 +33,7 @@ jobs:
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
-          $ver = "${{ github.event.inputs.version || '0.2.1' }}"
+          $ver = "${{ github.event.inputs.version || '0.2.2' }}"
           if ("${{ github.ref_name }}".StartsWith("v")) {
             $ver = "${{ github.ref_name }}".TrimStart("v")
           }
@@ -52,7 +52,7 @@ jobs:
           node-version: "22"
       - name: Build macOS .pkg Installer
         run: |
-          VER="${{ github.event.inputs.version || '0.2.1' }}"
+          VER="${{ github.event.inputs.version || '0.2.2' }}"
           if [[ "${GITHUB_REF_NAME}" == v* ]]; then
             VER="${GITHUB_REF_NAME#v}"
           fi
@@ -74,7 +74,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y rpm zip
       - name: Build Linux packages (.deb, .rpm, .sh) and universal .zip
         run: |
-          VER="${{ github.event.inputs.version || '0.2.1' }}"
+          VER="${{ github.event.inputs.version || '0.2.2' }}"
           if [[ "${GITHUB_REF_NAME}" == v* ]]; then
             VER="${GITHUB_REF_NAME#v}"
           fi

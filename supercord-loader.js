@@ -18,9 +18,9 @@ const rawFs = (() => {
 const SUPERCORD_DIR = __dirname;
 const SUPERCORD_VERSION = (() => {
     try {
-        return require(path.join(SUPERCORD_DIR, "package.json")).version || "0.2.1";
+        return require(path.join(SUPERCORD_DIR, "package.json")).version || "0.2.2";
     } catch {
-        return "0.2.1";
+        return "0.2.2";
     }
 })();
 const HOME_DIR = os.homedir();
@@ -28,6 +28,15 @@ const SAFE_MODE_WINDOW_MS = 15_000;
 const SAFE_MODE_THRESHOLD = 2;
 const VALID_WINDOW_MODES = new Set(["off", "acrylic", "mica", "tabbed", "opacity"]);
 const VALID_WIN_MATERIALS = new Set(["acrylic", "mica", "tabbed"]);
+const VALID_HOME_ICON_STYLES = new Set(["water", "gold", "darkmagic", "crystal", "ocean"]);
+const MAX_PLUGIN_ICON_BYTES = 64 * 1024;
+const PLUGIN_ICON_MIME = {
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg"
+};
 
 function toFiniteNumberOrNull(val) {
     if (val === null || val === undefined || val === "" || typeof val === "boolean") return null;
@@ -71,7 +80,12 @@ function normalizeWindowConfig(raw) {
         blurEnabled,
         blurPx: clampBlurPx(src.blurPx !== undefined ? src.blurPx : 14),
         clearVisionStyle: Boolean(src.clearVisionStyle),
-        preventStartMinimized: src.preventStartMinimized !== false
+        preventStartMinimized: src.preventStartMinimized !== false,
+        homeIconEnabled: Boolean(src.homeIconEnabled),
+        homeIconStyle: VALID_HOME_ICON_STYLES.has(String(src.homeIconStyle || "").toLowerCase())
+            ? String(src.homeIconStyle).toLowerCase()
+            : "water",
+        homeIconAnimate: Boolean(src.homeIconAnimate)
     };
 }
 
@@ -133,6 +147,16 @@ function writeJsonAtomic(filePath, data) {
     }
 }
 
+// Bump only when the welcome intro itself changes so updates do not replay it.
+const WELCOME_REVISION = 1;
+
+function hasSeenCurrentWelcome(state) {
+    if (!state || !state.welcomeShown) return false;
+    const seenRev = Number(state.welcomeVersion);
+    if (Number.isFinite(seenRev) && seenRev > 0) return seenRev >= WELCOME_REVISION;
+    return true;
+}
+
 function defaultState() {
     return {
         version: SUPERCORD_VERSION,
@@ -140,6 +164,8 @@ function defaultState() {
         lastBootTs: 0,
         lastCleanBootTs: 0,
         autoUpdate: false,
+        welcomeShown: false,
+        welcomeVersion: 0,
         window: {
             realTransparency: false,
             bgOpacity: 0.38,
@@ -147,7 +173,10 @@ function defaultState() {
             blurEnabled: false,
             blurPx: 14,
             clearVisionStyle: false,
-            preventStartMinimized: true
+            preventStartMinimized: true,
+            homeIconEnabled: false,
+            homeIconStyle: "water",
+            homeIconAnimate: false
         },
         plugins: {}
     };
@@ -459,6 +488,46 @@ function resolveSafeSubpath(baseDir, relPath) {
         return null;
     }
     return resolved;
+}
+
+function resolveLocalPluginIconDataUrl(pluginDir, manifest, pluginId) {
+    try {
+        if (manifest && typeof manifest.icon === "string") {
+            const raw = manifest.icon.trim();
+            if (/^https:\/\//i.test(raw)) return raw;
+            if (raw && pluginDir) {
+                const safe = resolveSafeSubpath(pluginDir, raw);
+                if (safe && fs.existsSync(safe)) {
+                    const ext = path.extname(safe).toLowerCase();
+                    const mime = PLUGIN_ICON_MIME[ext];
+                    const st = fs.statSync(safe);
+                    if (mime && st.isFile() && st.size > 0 && st.size <= MAX_PLUGIN_ICON_BYTES) {
+                        return `data:${mime};base64,${fs.readFileSync(safe).toString("base64")}`;
+                    }
+                }
+            }
+        }
+        if (!pluginDir) return null;
+        const idLower = String(pluginId || manifest?.id || "").trim().toLowerCase();
+        const idCompact = idLower.replace(/[^a-z0-9]/g, "");
+        const candidates = [
+            "icon.svg", "icon.png", "icon.webp",
+            "assets/icon.svg", "assets/icon.png", "assets/icon.webp"
+        ];
+        for (const base of new Set([idLower, idCompact].filter(Boolean))) {
+            candidates.push(`${base}.svg`, `${base}.png`, `${base}.webp`);
+        }
+        for (const rel of candidates) {
+            const full = resolveSafeSubpath(pluginDir, rel);
+            if (!full || !fs.existsSync(full)) continue;
+            const st = fs.statSync(full);
+            const mime = PLUGIN_ICON_MIME[path.extname(full).toLowerCase()];
+            if (mime && st.isFile() && st.size > 0 && st.size <= MAX_PLUGIN_ICON_BYTES) {
+                return `data:${mime};base64,${fs.readFileSync(full).toString("base64")}`;
+            }
+        }
+    } catch {}
+    return null;
 }
 
 function resolveEntrypoints(pluginDir, manifest) {
@@ -856,10 +925,13 @@ function setupSuperCordHooks(state, safeModeActive, targetPatcher) {
                         window: liveWinCfg,
                         clearVisionCss: cachedClearVisionCss,
                         platform: process.platform,
+                        welcomeShown: hasSeenCurrentWelcome(state),
                         loadedPlugins: loadedPlugins.map(e => ({
                             id: e.id,
                             name: e.manifest.name || e.id,
                             description: e.manifest.description || "",
+                            i18n: (e.manifest.i18n && typeof e.manifest.i18n === "object" && !Array.isArray(e.manifest.i18n)) ? e.manifest.i18n : null,
+                            icon: resolveLocalPluginIconDataUrl(e.dir, e.manifest, e.id),
                             version: e.manifest.version || e.state.activeVersion,
                             repo: e.manifest.repo || e.state.repo || null,
                             enabled: e.state.enabled !== false,
@@ -884,6 +956,18 @@ function setupSuperCordHooks(state, safeModeActive, targetPatcher) {
 
                     // Inject SuperCord manager UI (even in Safe Mode so user can see banner & recover)
                     if (manager?.dir) {
+                        // Only inject the 3D welcome engine on first launch or when WELCOME_REVISION increases
+                        if (!hasSeenCurrentWelcome(state)) {
+                            const welcomeBundlePath = path.join(manager.dir, "welcome", "welcome-bundle.js");
+                            try {
+                                if (fs.existsSync(welcomeBundlePath)) {
+                                    const welcomeJs = fs.readFileSync(welcomeBundlePath, "utf8");
+                                    chunks.push(`\n/* SuperCord Welcome 3D Engine (first launch only) */\ntry{\n${welcomeJs}\n}catch(e){console.error("[SuperCord Welcome]",e);}\n`);
+                                }
+                            } catch (err) {
+                                logRuntime(`WARN failed reading welcome bundle: ${err?.message || err}`);
+                            }
+                        }
                         const mgrRendererPath = path.join(manager.dir, "renderer.js");
                         if (fs.existsSync(mgrRendererPath)) {
                             const mgrJs = fs.readFileSync(mgrRendererPath, "utf8");

@@ -1,13 +1,13 @@
 {
   "name": "supercord",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Lightweight non-destructive multi-plugin loader and GitHub updater for Vencord and Equicord",
   "main": "supercord-loader.js",
   "license": "GPL-3.0",
   "private": true,
   "scripts": {
     "test": "node scripts/smoke-test.mjs",
-    "check": "node --check supercord-loader.js && node --check manager/main.cjs && node --check manager/zip.cjs && node --check manager/preload.js && node --check manager/renderer.js"
+    "check": "node --check supercord-loader.js && node --check manager/main.cjs && node --check manager/zip.cjs && node --check manager/preload.js && node --check manager/renderer.js && node --check manager/welcome/welcome-bundle.js"
   },
   "engines": {
     "node": ">=18"

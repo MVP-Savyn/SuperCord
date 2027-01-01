@@ -11,7 +11,7 @@ const fs = require("node:fs");
 const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
-const { extractZipSafe } = require("./zip.cjs");
+const { extractZipSafe, extractZipSafeAsync } = require("./zip.cjs");
 
 const GITHUB_OWNER = "MVP-Savyn";
 const GITHUB_TOPIC = "supercord-plugin";
@@ -20,7 +20,18 @@ const SUPERCORD_REPO_URL = `https://github.com/${SUPERCORD_REPO}`;
 const SUPERCORD_PAGES_URL = "https://mvp-savyn.github.io/SuperCord/";
 const CATALOG_SCHEMA_VERSION = 2;
 const DISCOVERY_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const USER_AGENT = "SuperCord-Manager/0.2.1";
+const AVATAR_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const MAX_AVATAR_BYTES = 512 * 1024;
+// Must match WELCOME_REVISION in supercord-loader.js; bump only when the welcome intro changes.
+const WELCOME_REVISION = 1;
+const USER_AGENT = "SuperCord-Manager/0.2.2";
+
+function hasSeenCurrentWelcome(state) {
+    if (!state || !state.welcomeShown) return false;
+    const seenRev = Number(state.welcomeVersion);
+    if (Number.isFinite(seenRev) && seenRev > 0) return seenRev >= WELCOME_REVISION;
+    return true;
+}
 const MIN_ZIP_BYTES = 1024;
 const MAX_DOWNLOAD_BYTES = 250 * 1024 * 1024; // 250 MB safety ceiling
 const MAX_JSON_BYTES = 4 * 1024 * 1024; // 4 MB safety ceiling
@@ -30,6 +41,15 @@ let cachedSuperCordHomeCheckedAt = 0;
 
 const VALID_WINDOW_MODES = new Set(["off", "acrylic", "mica", "tabbed", "opacity"]);
 const VALID_WIN_MATERIALS = new Set(["acrylic", "mica", "tabbed"]);
+const VALID_HOME_ICON_STYLES = new Set(["water", "gold", "darkmagic", "crystal", "ocean"]);
+const MAX_PLUGIN_ICON_BYTES = 64 * 1024;
+const PLUGIN_ICON_MIME = {
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg"
+};
 
 function toFiniteNumberOrNull(val) {
     if (val === null || val === undefined || val === "" || typeof val === "boolean") return null;
@@ -73,7 +93,12 @@ function normalizeWindowConfig(raw) {
         blurEnabled,
         blurPx: clampBlurPx(src.blurPx !== undefined ? src.blurPx : 14),
         clearVisionStyle: Boolean(src.clearVisionStyle),
-        preventStartMinimized: src.preventStartMinimized !== false
+        preventStartMinimized: src.preventStartMinimized !== false,
+        homeIconEnabled: Boolean(src.homeIconEnabled),
+        homeIconStyle: VALID_HOME_ICON_STYLES.has(String(src.homeIconStyle || "").toLowerCase())
+            ? String(src.homeIconStyle).toLowerCase()
+            : "water",
+        homeIconAnimate: Boolean(src.homeIconAnimate)
     };
 }
 
@@ -504,7 +529,7 @@ async function selfUpdateSuperCord({ dataDir, currentVersion, log = () => {} }) 
     try {
         log(`Downloading SuperCord v${info.latestVersion} from ${assetUrl}`);
         await downloadFileHttps(assetUrl, zipPath);
-        extractZipSafe(zipPath, extractDir);
+        await extractZipSafeAsync(zipPath, extractDir);
 
         let rootDir = extractDir;
         if (!fs.existsSync(path.join(rootDir, "supercord-loader.js"))) {
@@ -560,6 +585,100 @@ async function selfUpdateSuperCord({ dataDir, currentVersion, log = () => {} }) 
 
 function normalizePluginKey(s) {
     return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function sanitizePluginI18n(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const out = {};
+    let count = 0;
+    for (const [langKey, val] of Object.entries(raw)) {
+        if (count >= 12) break;
+        const lk = String(langKey || "").trim().toLowerCase();
+        if (!/^[a-z]{2}(?:-[a-z0-9]{2,4})?$/.test(lk)) continue;
+        if (!val || typeof val !== "object" || Array.isArray(val)) continue;
+        const entry = {};
+        if (typeof val.short === "string" && val.short.trim()) {
+            entry.short = val.short.trim().slice(0, 400);
+        }
+        if (typeof val.summary === "string" && val.summary.trim()) {
+            entry.summary = val.summary.trim().slice(0, 1200);
+        }
+        if (Array.isArray(val.advantages)) {
+            const adv = val.advantages
+                .filter(item => typeof item === "string" && item.trim())
+                .map(item => item.trim().slice(0, 300))
+                .slice(0, 16);
+            if (adv.length > 0) entry.advantages = adv;
+        }
+        if (typeof val.disclaimer === "string" && val.disclaimer.trim()) {
+            entry.disclaimer = val.disclaimer.trim().slice(0, 600);
+        }
+        if (Object.keys(entry).length > 0) {
+            out[lk] = entry;
+            count++;
+        }
+    }
+    return count > 0 ? out : null;
+}
+
+function sortPluginList(list) {
+    if (!Array.isArray(list)) return [];
+    return [...list].sort((a, b) => {
+        const instA = a?.installed ? 1 : 0;
+        const instB = b?.installed ? 1 : 0;
+        if (instA !== instB) return instB - instA;
+        const nameA = String(a?.name || a?.id || "");
+        const nameB = String(b?.name || b?.id || "");
+        const byName = nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+        if (byName !== 0) return byName;
+        return String(a?.id || "").localeCompare(String(b?.id || ""), undefined, { sensitivity: "base" });
+    });
+}
+
+function httpsGetBuffer(url, maxBytes = MAX_AVATAR_BYTES, timeoutMs = 8_000, maxRedirects = 6, deadlineMs = null) {
+    const deadline = deadlineMs || (Date.now() + timeoutMs);
+    return new Promise((resolve, reject) => {
+        let safeUrl;
+        try { safeUrl = assertHttpsUrl(url); } catch (err) { return reject(err); }
+        const remaining = Math.max(500, deadline - Date.now());
+        if (Date.now() >= deadline) return reject(new Error(`Timeout requesting ${safeUrl}`));
+        const req = https.get(safeUrl, {
+            headers: { "User-Agent": USER_AGENT, "Accept": "image/*,*/*;q=0.5" },
+            timeout: remaining
+        }, res => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                res.resume();
+                if (maxRedirects <= 0) return reject(new Error(`Too many redirects requesting ${safeUrl}`));
+                let nextUrl;
+                try { nextUrl = new URL(res.headers.location, safeUrl).toString(); } catch (err) { return reject(err); }
+                return httpsGetBuffer(nextUrl, maxBytes, timeoutMs, maxRedirects - 1, deadline).then(resolve, reject);
+            }
+            if (res.statusCode < 200 || res.statusCode >= 300) {
+                res.resume();
+                return reject(new Error(`HTTP ${res.statusCode} from ${safeUrl}`));
+            }
+            const ct = String(res.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+            if (!ct.startsWith("image/")) {
+                res.resume();
+                return reject(new Error(`Unexpected content-type "${ct || "unknown"}" from ${safeUrl}`));
+            }
+            const chunks = [];
+            let total = 0;
+            res.on("data", c => {
+                total += c.length;
+                if (total > maxBytes) {
+                    req.destroy(new Error(`Image response exceeded size limit (${maxBytes} bytes)`));
+                    return;
+                }
+                chunks.push(c);
+            });
+            res.on("error", reject);
+            res.on("aborted", () => reject(new Error(`Connection aborted for ${safeUrl}`)));
+            res.on("end", () => resolve({ buffer: Buffer.concat(chunks), contentType: ct }));
+        });
+        req.on("timeout", () => req.destroy(new Error(`Timeout requesting ${safeUrl}`)));
+        req.on("error", reject);
+    });
 }
 
 function resolvePagesUrl(repo, owner = GITHUB_OWNER) {
@@ -637,6 +756,7 @@ function detectExternalPlugins(dataDir) {
             id: "DiscordP2P",
             name: "DiscordP2P",
             description: man?.description || "",
+            i18n: sanitizePluginI18n(man?.i18n),
             version: ver,
             sourcePath: p2pDist,
             external: true
@@ -651,6 +771,7 @@ function detectExternalPlugins(dataDir) {
             id: "ScreenShareEnhanced",
             name: man?.name || "ScreenShare Enhanced",
             description: man?.description || "",
+            i18n: sanitizePluginI18n(man?.i18n),
             version: man?.version ? normalizeVersion(man.version) : null,
             sourcePath: ssDist,
             external: true
@@ -665,6 +786,7 @@ function detectExternalPlugins(dataDir) {
             id: "CinemaCord",
             name: "CinemaCord",
             description: man?.description || "",
+            i18n: sanitizePluginI18n(man?.i18n),
             version: man?.version ? normalizeVersion(man.version) : "0.4.0",
             sourcePath: ccDist,
             external: true
@@ -1241,6 +1363,11 @@ function validateManifestForInstall(pluginDir, manifest, platform = process.plat
             return { ok: false, error: `Unsafe manifest.sidecarBinary path: "${manifest.sidecarBinary}".` };
         }
     }
+    if (typeof manifest.icon === "string" && manifest.icon.trim() && !/^https:\/\//i.test(manifest.icon.trim())) {
+        if (!resolveSafeSubpath(pluginDir, manifest.icon)) {
+            return { ok: false, error: `Unsafe manifest.icon path: "${manifest.icon}".` };
+        }
+    }
 
     if (manifest.entrypoints && typeof manifest.entrypoints === "object") {
         for (const [k, v] of Object.entries(manifest.entrypoints)) {
@@ -1303,6 +1430,9 @@ function synthesizeManifestIfNeeded(pluginDir, pluginItem, version) {
         } else {
             existing.allowFrameEmbedding = [];
         }
+        const cleanedI18n = sanitizePluginI18n(existing.i18n);
+        if (cleanedI18n) existing.i18n = cleanedI18n;
+        else delete existing.i18n;
         writeJsonAtomic(manifestPath, existing);
         return existing;
     }
@@ -1521,16 +1651,14 @@ async function discoverPlugins({
         const res = await httpsGetJson(searchUrl, (!force && cached?.etag) ? { "If-None-Match": cached.etag } : {});
         let repos = [];
         if (res.status === 304 && cached?.items) {
-            repos = cached.items;
+            repos = sortPluginList(cached.items);
         } else {
             const rawItems = Array.isArray(res.data?.items) ? res.data.items : [];
             repos = await Promise.all(rawItems.map(async repo => {
                 const fullName = repo.full_name;
                 const pagesUrl = resolvePagesUrl(repo, owner);
-                const [latest, preview] = await Promise.all([
-                    getLatestTagFromRedirect(fullName),
-                    resolvePreviewMedia(fullName, repo.default_branch || "main")
-                ]);
+                // Preview media (demo.webm) is probed lazily when a user opens the plugin modal
+                const latest = await getLatestTagFromRedirect(fullName);
                 const topics = Array.isArray(repo.topics)
                     ? repo.topics.filter(t => t.toLowerCase() !== topic.toLowerCase())
                     : [];
@@ -1542,8 +1670,8 @@ async function discoverPlugins({
                     url: repo.html_url || `https://github.com/${fullName}`,
                     pagesUrl,
                     hasPages: Boolean(repo.has_pages || (repo.homepage && /^https:\/\//i.test(repo.homepage))),
-                    previewUrl: preview.url,
-                    previewType: preview.type,
+                    previewUrl: null,
+                    previewType: null,
                     defaultBranch: repo.default_branch || "main",
                     topics,
                     stars: repo.stargazers_count || 0,
@@ -1552,6 +1680,7 @@ async function discoverPlugins({
                     assetCandidates: latest.tag ? buildPlatformAssetCandidates(repo.name, latest.tag, fullName) : []
                 };
             }));
+            repos = sortPluginList(repos);
         }
 
         const nextCache = {
@@ -1644,7 +1773,7 @@ async function _installOrUpdatePluginImpl({
     log(`Downloading ${safeId}@${safeVersion} from ${asset.url}`);
     try {
         await downloadFileHttps(asset.url, zipPath);
-        const zipInfo = extractZipSafe(zipPath, extractDir);
+        const zipInfo = await extractZipSafeAsync(zipPath, extractDir);
         log(`Verified & extracted ${safeAssetName} (${zipInfo.extractedFiles} files, ${(zipInfo.totalBytes / 1024).toFixed(1)} KB)`);
 
         const srcRoot = findPluginRootDir(extractDir);
@@ -1820,11 +1949,55 @@ function uninstallPlugin({ pluginId, dataDir, pluginsDir, statePath, log = () =>
     return { ok: true, id: safeId, pendingRestart: true };
 }
 
-function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPluginIds = [], pendingRestart = false, externalPlugins = []) {
+function resolveLocalPluginIconDataUrl(pluginDir, manifest, pluginId) {
+    try {
+        if (manifest && typeof manifest.icon === "string") {
+            const raw = manifest.icon.trim();
+            if (/^https:\/\//i.test(raw)) return raw;
+            if (raw && pluginDir) {
+                const safe = resolveSafeSubpath(pluginDir, raw);
+                if (safe && fs.existsSync(safe)) {
+                    const mime = PLUGIN_ICON_MIME[path.extname(safe).toLowerCase()];
+                    const st = fs.statSync(safe);
+                    if (mime && st.isFile() && st.size > 0 && st.size <= MAX_PLUGIN_ICON_BYTES) {
+                        return `data:${mime};base64,${fs.readFileSync(safe).toString("base64")}`;
+                    }
+                }
+            }
+        }
+        if (!pluginDir) return null;
+        const idLower = String(pluginId || manifest?.id || "").trim().toLowerCase();
+        const idCompact = idLower.replace(/[^a-z0-9]/g, "");
+        const candidates = [
+            "icon.svg", "icon.png", "icon.webp",
+            "assets/icon.svg", "assets/icon.png", "assets/icon.webp"
+        ];
+        for (const base of new Set([idLower, idCompact].filter(Boolean))) {
+            candidates.push(`${base}.svg`, `${base}.png`, `${base}.webp`);
+        }
+        for (const rel of candidates) {
+            const full = resolveSafeSubpath(pluginDir, rel);
+            if (!full || !fs.existsSync(full)) continue;
+            const st = fs.statSync(full);
+            const mime = PLUGIN_ICON_MIME[path.extname(full).toLowerCase()];
+            if (mime && st.isFile() && st.size > 0 && st.size <= MAX_PLUGIN_ICON_BYTES) {
+                return `data:${mime};base64,${fs.readFileSync(full).toString("base64")}`;
+            }
+        }
+    } catch {}
+    return null;
+}
+
+function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPluginIds = [], pendingRestart = false, externalPlugins = [], pluginsDir = null) {
     const installedMap = state?.plugins || {};
     const catalogItems = Array.isArray(catalog?.items) ? catalog.items : [];
     const seenKeys = new Set();
     const plugins = [];
+
+    const readInstalledManifest = (id, ver) => {
+        if (!pluginsDir || !id || !ver) return null;
+        return readJsonSafe(path.join(pluginsDir, String(id), String(ver), "manifest.json"), null);
+    };
 
     // Build normalized lookup maps for state.json plugins & external installs
     const installedByKey = new Map();
@@ -1845,6 +2018,12 @@ function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPl
         const managed = installedByKey.get(key) || null;
         const ext = externalByKey.get(key) || null;
         const inst = managed?.inst || null;
+        const localMan = (managed?.id && inst?.activeVersion) ? readInstalledManifest(managed.id, inst.activeVersion) : null;
+        const localDir = (pluginsDir && managed?.id && inst?.activeVersion)
+            ? path.join(pluginsDir, String(managed.id), String(inst.activeVersion))
+            : null;
+        const icon = resolveLocalPluginIconDataUrl(localDir, localMan, managed?.id || item.id) ||
+            (typeof item.icon === "string" && /^https:\/\//i.test(item.icon) ? item.icon : null);
 
         const isExternalOnly = !inst?.activeVersion && Boolean(ext);
         const installedVersion = inst?.activeVersion || ext?.version || null;
@@ -1868,12 +2047,15 @@ function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPl
                 ext?.id,
                 ext?.name
             ].filter(Boolean))),
-            description: item.description || ext?.description || "",
+            description: localMan?.description || item.description || ext?.description || "",
+            i18n: sanitizePluginI18n(localMan?.i18n) || sanitizePluginI18n(ext?.i18n) || sanitizePluginI18n(item.i18n) || null,
+            icon,
             fullName: item.fullName,
             url: item.url,
             pagesUrl,
             previewUrl: item.previewUrl || null,
             previewType: item.previewType || null,
+            defaultBranch: item.defaultBranch || "main",
             topics: item.topics || [],
             installed: isInstalled,
             external: isExternalOnly,
@@ -1891,14 +2073,20 @@ function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPl
         const key = normalizePluginKey(id);
         if (seenKeys.has(key) || !inst) continue;
         seenKeys.add(key);
+        const localMan = inst?.activeVersion ? readInstalledManifest(id, inst.activeVersion) : null;
+        const localDir = (pluginsDir && inst?.activeVersion) ? path.join(pluginsDir, String(id), String(inst.activeVersion)) : null;
         plugins.push({
             id,
-            name: id,
-            aliases: [id],
-            description: "Local SuperCord plugin",
+            name: localMan?.name || id,
+            aliases: [id, localMan?.name].filter(Boolean),
+            description: localMan?.description || "Local SuperCord plugin",
+            i18n: sanitizePluginI18n(localMan?.i18n) || null,
+            icon: resolveLocalPluginIconDataUrl(localDir, localMan, id),
             fullName: inst.repo || null,
             url: inst.repo ? `https://github.com/${inst.repo}` : null,
             pagesUrl: inst.repo ? `https://${inst.repo.split("/")[0].toLowerCase()}.github.io/${id}/` : null,
+            previewUrl: null,
+            previewType: null,
             topics: [],
             installed: Boolean(inst.activeVersion),
             external: false,
@@ -1921,9 +2109,12 @@ function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPl
             name: ext.name || ext.id,
             aliases: [ext.id, ext.name].filter(Boolean),
             description: ext.description || "Plugin externo detectado",
+            i18n: sanitizePluginI18n(ext.i18n) || null,
             fullName: null,
             url: null,
             pagesUrl: null,
+            previewUrl: null,
+            previewType: null,
             topics: [],
             installed: true,
             external: true,
@@ -1937,8 +2128,9 @@ function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPl
         });
     }
 
-    const installedCount = plugins.filter(p => p.installed).length;
-    const updatesCount = plugins.filter(p => p.hasUpdate).length;
+    const sortedPlugins = sortPluginList(plugins);
+    const installedCount = sortedPlugins.filter(p => p.installed).length;
+    const updatesCount = sortedPlugins.filter(p => p.hasUpdate).length;
 
     return {
         version,
@@ -1951,7 +2143,7 @@ function mergeStateWithCatalog(state, catalog, safeModeActive, version, loadedPl
         lastCheck: catalog?.updatedAt || 0,
         fromCache: Boolean(catalog?.fromCache),
         error: catalog?.error || null,
-        plugins
+        plugins: sortedPlugins
     };
 }
 
@@ -1963,7 +2155,7 @@ function registerSuperCordIpc({
     pluginsDir,
     statePath,
     catalogCachePath,
-    version = "0.2.1",
+    version = "0.2.2",
     safeModeActive = false,
     loadedPluginIds = [],
     log = () => {}
@@ -1979,13 +2171,16 @@ function registerSuperCordIpc({
     };
     let lastHomeUrl = cachedSuperCordHomeUrl || SUPERCORD_REPO_URL;
     let autoUpdatedThisRun = false;
+    let lastUpdateErrors = [];
     let updateAllInFlight = null;
+    const previewCache = new Map();
+    let avatarFetchPromise = null;
 
     const getSnapshot = (catalogOverride = null) => {
         const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, autoUpdate: false });
         const catalog = catalogOverride || readJsonSafe(catalogCachePath, { items: [], updatedAt: 0 });
         const externals = detectExternalPlugins(dataDir);
-        const snap = mergeStateWithCatalog(state, catalog, safeModeActive, activeVersion, loadedPluginIds, pendingRestart, externals);
+        const snap = mergeStateWithCatalog(state, catalog, safeModeActive, activeVersion, loadedPluginIds, pendingRestart, externals, pluginsDir);
         return {
             ...snap,
             homeUrl: lastHomeUrl || SUPERCORD_REPO_URL,
@@ -1997,13 +2192,16 @@ function registerSuperCordIpc({
                 ...lastSelfUpdate,
                 pagesUrl: lastHomeUrl || SUPERCORD_REPO_URL
             },
-            autoUpdatedThisRun
+            autoUpdatedThisRun,
+            welcomeShown: hasSeenCurrentWelcome(state),
+            lastUpdateErrors: [...lastUpdateErrors]
         };
     };
 
     const runUpdateAll = async () => {
         if (updateAllInFlight) return updateAllInFlight;
         updateAllInFlight = (async () => {
+            lastUpdateErrors = [];
             const snapBefore = getSnapshot();
             const updatedPlugins = [];
             const errors = [];
@@ -2054,6 +2252,7 @@ function registerSuperCordIpc({
             if (updatedPlugins.length > 0 || updatedSelf) {
                 autoUpdatedThisRun = true;
             }
+            lastUpdateErrors = [...errors];
             return {
                 ok: errors.length === 0,
                 updatedPlugins,
@@ -2206,6 +2405,70 @@ function registerSuperCordIpc({
         return loadOrFetchClearVisionCss();
     });
 
+    safeHandle("SuperCord_GetPluginPreview", async (_event, pluginId) => {
+        const safeKey = normalizePluginKey(pluginId);
+        if (!safeKey) return { ok: false, previewUrl: null, previewType: null };
+        const catalog = readJsonSafe(catalogCachePath, { items: [] });
+        const item = (catalog?.items || []).find(p => normalizePluginKey(p.id) === safeKey);
+        if (!item?.fullName) return { ok: true, id: pluginId, previewUrl: null, previewType: null };
+        const branch = item.defaultBranch || "main";
+        const cacheKey = `${item.fullName}@${branch}`;
+        const cached = previewCache.get(cacheKey);
+        if (cached && (Date.now() - cached.checkedAt) < DISCOVERY_TTL_MS) {
+            return { ok: true, id: item.id, previewUrl: cached.url, previewType: cached.type };
+        }
+        const media = await resolvePreviewMedia(item.fullName, branch);
+        previewCache.set(cacheKey, { url: media.url, type: media.type, checkedAt: Date.now() });
+        return { ok: true, id: item.id, previewUrl: media.url, previewType: media.type };
+    });
+
+    safeHandle("SuperCord_GetAvatar", async () => {
+        if (!dataDir) return { ok: false, dataUrl: null };
+        const cacheDir = path.join(dataDir, "cache");
+        const binPath = path.join(cacheDir, "github-avatar.bin");
+        const metaPath = path.join(cacheDir, "github-avatar.meta.json");
+        const readCached = () => {
+            if (!fs.existsSync(binPath)) return null;
+            const st = fs.statSync(binPath);
+            if (st.size <= 0 || st.size > MAX_AVATAR_BYTES) return null;
+            const meta = readJsonSafe(metaPath, null);
+            const ct = (typeof meta?.contentType === "string" && meta.contentType.startsWith("image/"))
+                ? meta.contentType
+                : "image/png";
+            const fetchedAt = Number(meta?.fetchedAt) || 0;
+            const sizeOk = Number(meta?.size) >= 400;
+            const dataUrl = `data:${ct};base64,${fs.readFileSync(binPath).toString("base64")}`;
+            return { dataUrl, fresh: sizeOk && (Date.now() - fetchedAt) < AVATAR_CACHE_TTL_MS };
+        };
+        try {
+            const cached = readCached();
+            if (cached?.fresh) return { ok: true, cached: true, dataUrl: cached.dataUrl };
+            if (!avatarFetchPromise) {
+                avatarFetchPromise = (async () => {
+                    try {
+                        const avatarUrl = `https://github.com/${GITHUB_OWNER}.png?size=400`;
+                        const { buffer, contentType } = await httpsGetBuffer(avatarUrl, MAX_AVATAR_BYTES, 8_000);
+                        fs.mkdirSync(cacheDir, { recursive: true });
+                        const tmpBin = `${binPath}.${process.pid}.tmp`;
+                        fs.writeFileSync(tmpBin, buffer);
+                        fs.renameSync(tmpBin, binPath);
+                        writeJsonAtomic(metaPath, { contentType, size: 400, fetchedAt: Date.now() });
+                        return { ok: true, cached: false, dataUrl: `data:${contentType};base64,${buffer.toString("base64")}` };
+                    } finally {
+                        avatarFetchPromise = null;
+                    }
+                })();
+            }
+            return await avatarFetchPromise;
+        } catch {
+            try {
+                const stale = readCached();
+                if (stale) return { ok: true, cached: true, stale: true, dataUrl: stale.dataUrl };
+            } catch {}
+            return { ok: false, dataUrl: null };
+        }
+    });
+
     safeHandle("SuperCord_SetWindowConfig", async (_event, patch) => {
         const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0, window: {} });
         const prev = normalizeWindowConfig(state.window);
@@ -2218,7 +2481,16 @@ function registerSuperCordIpc({
             clearVisionStyle: patch?.clearVisionStyle !== undefined ? patch.clearVisionStyle : prev.clearVisionStyle,
             preventStartMinimized: patch?.preventStartMinimized !== undefined
                 ? patch.preventStartMinimized
-                : prev.preventStartMinimized
+                : prev.preventStartMinimized,
+            homeIconEnabled: patch?.homeIconEnabled !== undefined
+                ? patch.homeIconEnabled
+                : prev.homeIconEnabled,
+            homeIconStyle: patch?.homeIconStyle !== undefined
+                ? patch.homeIconStyle
+                : prev.homeIconStyle,
+            homeIconAnimate: patch?.homeIconAnimate !== undefined
+                ? patch.homeIconAnimate
+                : prev.homeIconAnimate
         });
         state.window = next;
         writeJsonAtomic(statePath, state);
@@ -2300,7 +2572,17 @@ function registerSuperCordIpc({
         const resolvedKey = state.plugins[safeId]
             ? safeId
             : Object.keys(state.plugins).find(k => normalizePluginKey(k) === targetNorm);
-        if (!resolvedKey) return { ok: false, error: "Plugin not installed" };
+        if (!resolvedKey) {
+            const isExternal = detectExternalPlugins(dataDir).some(p => normalizePluginKey(p.id) === targetNorm);
+            if (isExternal) {
+                return {
+                    ok: false,
+                    external: true,
+                    error: "External plugin: toggle state is managed by Vencord/Equicord."
+                };
+            }
+            return { ok: false, error: "Plugin not installed" };
+        }
         state.plugins[resolvedKey].enabled = Boolean(enabled);
         writeJsonAtomic(statePath, state);
         return { ok: true, id: resolvedKey, enabled: Boolean(enabled) };
@@ -2311,6 +2593,14 @@ function registerSuperCordIpc({
         state.safeModeCount = 0;
         writeJsonAtomic(statePath, state);
         return { ok: true };
+    });
+
+    safeHandle("SuperCord_MarkWelcomeShown", async () => {
+        const state = readJsonSafe(statePath, { plugins: {}, safeModeCount: 0 });
+        state.welcomeShown = true;
+        state.welcomeVersion = WELCOME_REVISION;
+        writeJsonAtomic(statePath, state);
+        return { ok: true, welcomeShown: true, welcomeVersion: WELCOME_REVISION };
     });
 
     safeHandle("SuperCord_RestartDiscord", async () => {
@@ -2340,6 +2630,8 @@ module.exports = {
     DISCOVERY_TTL_MS,
     normalizeVersion,
     normalizePluginKey,
+    sanitizePluginI18n,
+    sortPluginList,
     resolvePagesUrl,
     resolvePreviewMedia,
     detectExternalPlugins,

@@ -335,6 +335,22 @@ try {
     ]));
     assert.throws(() => zip.extractZipSafe(symPath, path.join(tmpBase, "sym-out")), /symlink entry/);
 
+    // 4e. Async streaming extractor parity checks
+    const asyncOut = path.join(tmpBase, "extracted-async");
+    const asyncZipPath = path.join(tmpBase, "valid-async.zip");
+    fs.writeFileSync(asyncZipPath, buildTestZip([
+        { name: "MyPlugin/addon-native.cjs", data: "module.exports = { ok: true };", method: 8 },
+        { name: "MyPlugin/empty.txt", data: "", method: 0 },
+        { name: "MyPlugin/stored.txt", data: "hello streaming zip", method: 0 }
+    ]));
+    const asyncInfo = await zip.extractZipSafeAsync(asyncZipPath, asyncOut);
+    assert.equal(asyncInfo.extractedFiles, 3);
+    assert.equal(fs.readFileSync(path.join(asyncOut, "MyPlugin", "empty.txt"), "utf8"), "");
+    assert.equal(fs.readFileSync(path.join(asyncOut, "MyPlugin", "stored.txt"), "utf8"), "hello streaming zip");
+    await assert.rejects(() => zip.extractZipSafeAsync(badCrcPath, path.join(tmpBase, "bad-crc-async")), /CRC-32 mismatch/);
+    await assert.rejects(() => zip.extractZipSafeAsync(slipPath, path.join(tmpBase, "slip-async")), /Zip Slip blocked/);
+    await assert.rejects(() => zip.extractZipSafeAsync(symPath, path.join(tmpBase, "sym-async")), /symlink entry/);
+
     // 5. Uninstall helper test
     const pluginsDir = path.join(tmpBase, "plugins");
     const statePath = path.join(tmpBase, "state.json");
@@ -525,7 +541,10 @@ assert.deepEqual(loader.normalizeWindowConfig({ mode: "ACRYLIC", opacity: 0.8 })
     blurEnabled: true,
     blurPx: 14,
     clearVisionStyle: false,
-    preventStartMinimized: true
+    preventStartMinimized: true,
+    homeIconEnabled: false,
+    homeIconStyle: "water",
+    homeIconAnimate: false
 });
 assert.deepEqual(loader.normalizeWindowConfig({ mode: "bogus", preventStartMinimized: false }), {
     realTransparency: false,
@@ -534,17 +553,24 @@ assert.deepEqual(loader.normalizeWindowConfig({ mode: "bogus", preventStartMinim
     blurEnabled: false,
     blurPx: 14,
     clearVisionStyle: false,
-    preventStartMinimized: false
+    preventStartMinimized: false,
+    homeIconEnabled: false,
+    homeIconStyle: "water",
+    homeIconAnimate: false
 });
-assert.deepEqual(loader.normalizeWindowConfig({ realTransparency: true, bgOpacity: 0.25, perPanelOpacity: true, blurEnabled: true, blurPx: 22, clearVisionStyle: true }), {
+assert.deepEqual(loader.normalizeWindowConfig({ realTransparency: true, bgOpacity: 0.25, perPanelOpacity: true, blurEnabled: true, blurPx: 22, clearVisionStyle: true, homeIconEnabled: true, homeIconStyle: "darkmagic", homeIconAnimate: true }), {
     realTransparency: true,
     bgOpacity: 0.25,
     perPanelOpacity: true,
     blurEnabled: true,
     blurPx: 22,
     clearVisionStyle: true,
-    preventStartMinimized: true
+    preventStartMinimized: true,
+    homeIconEnabled: true,
+    homeIconStyle: "darkmagic",
+    homeIconAnimate: true
 });
+assert.equal(loader.normalizeWindowConfig({ homeIconStyle: "invalid" }).homeIconStyle, "water");
 
 const winOptsAcrylic = { transparent: true, backgroundColor: "#121214" };
 loader.applyWindowTransparencyOptions(winOptsAcrylic, { realTransparency: true, blurEnabled: true, bgOpacity: 0.35 }, "win32");
@@ -663,9 +689,16 @@ try {
     assert.ok(fs.statSync(path.join(root, "manager", "win-backdrop.cs")).size > 1000, "win-backdrop.cs must exist");
     assert.ok(fs.statSync(path.join(root, "manager", "win-backdrop.exe")).size > 2000, "win-backdrop.exe must exist");
     assert.equal(mainSrc.includes("function applyLiveWindowConfig"), false, "Dead applyLiveWindowConfig must be removed");
-    assert.ok(cssSrc.includes("--background-gradient-lower: transparent !important;"), "Must clear Discord Visual Refresh gradient tokens");
-    assert.ok(cssSrc.includes("--background-gradient-highest: transparent !important;"), "Must clear Discord Visual Refresh panels gradient token");
-    assert.ok(cssSrc.includes('[class*="sidebar_"]::after'), "Must clear Discord sidebar ::after pseudo-element");
+    assert.ok(renSrc.includes("--background-gradient-lower: transparent !important;"), "Must clear Discord Visual Refresh gradient tokens in renderer.js");
+    assert.ok(renSrc.includes("--background-gradient-highest: transparent !important;"), "Must clear Discord Visual Refresh panels gradient token in renderer.js");
+    assert.ok(renSrc.includes('[class*="sidebar_"]::after'), "Must clear Discord sidebar ::after pseudo-element in renderer.js");
+    assert.equal(cssSrc.includes("html.supercord-glass-mode"), false, "renderer.css must not duplicate html.supercord-glass-mode block");
+    assert.equal(renSrc.includes("window.confirm("), false, "renderer.js must use in-app confirmation modal instead of window.confirm");
+    assert.ok(renSrc.includes("UPDATE_CHECK_INTERVAL_MS"), "renderer.js must schedule periodic update checks");
+    assert.ok(renSrc.includes("getPluginPreview"), "renderer.js must probe demo.webm lazily on modal open");
+    assert.ok(renSrc.includes("getAvatar"), "renderer.js must load cached GitHub avatar");
+    assert.ok(renSrc.includes("supercord-card-more"), "renderer.js must render transparent 'view all plugins' card when > 3 plugins");
+    assert.equal(mainSrc.includes("resolvePreviewMedia(fullName, repo.default_branch"), false, "discoverPlugins must not HEAD-probe demo.webm up front");
     assert.ok(renSrc.includes("supercord-glass-overrides"), "Must keep glass overrides stylesheet after ClearVision-v7");
     assert.ok(renSrc.includes("observeHeadForGlassCascade"), "Must observe document.head so lazy stylesheets never override glass CSS");
     assert.ok(renSrc.includes("--modal-background: rgba(0, 0, 0, 0.42) !important;"), "Must override Discord modal background token");
@@ -782,6 +815,105 @@ try {
     assert.ok(!renSrc.includes("function createLangSwitcher("), "Dead createLangSwitcher must stay removed");
     assert.ok(renSrc.includes('mwmInfo.className = "supercord-dc-row-text"'), "MotionWM row must use supercord-dc-row-text");
     assert.ok(renSrc.includes('const isWindowsPlatform = uiState.platform === "win32"'), "MotionWM row must strictly check win32");
+
+    // Deterministic sort & manifest i18n sanitization checks
+    const sorted = manager.sortPluginList([
+        { id: "Zeta", name: "Zeta", installed: false },
+        { id: "Beta", name: "Beta", installed: true },
+        { id: "Alpha", name: "Alpha", installed: false },
+        { id: "Gamma", name: "Alpha2", installed: true }
+    ]);
+    assert.deepEqual(sorted.map(p => p.id), ["Gamma", "Beta", "Alpha", "Zeta"]);
+
+    const cleanI18n = manager.sanitizePluginI18n({
+        es: { short: "  Hola  ", advantages: [" Uno ", "", 123], disclaimer: " Aviso " },
+        "bad key!": { short: "nope" },
+        en: { summary: "Hello", advantages: [] },
+        pt: "not-an-object"
+    });
+    assert.deepEqual(cleanI18n, {
+        es: { short: "Hola", advantages: ["Uno"], disclaimer: "Aviso" },
+        en: { summary: "Hello" }
+    });
+
+    // mergeStateWithCatalog prefers local manifest.i18n over catalog description
+    const i18nTmp = fs.mkdtempSync(path.join(os.tmpdir(), "sc-i18n-"));
+    try {
+        const pDir = path.join(i18nTmp, "CustomPlugin", "1.0.0");
+        fs.mkdirSync(pDir, { recursive: true });
+        fs.writeFileSync(path.join(pDir, "manifest.json"), JSON.stringify({
+            id: "CustomPlugin",
+            name: "CustomPlugin",
+            version: "1.0.0",
+            description: "Manifest desc",
+            i18n: { es: { short: "Desde manifiesto", advantages: ["Rapido"] } }
+        }));
+        const mergedI18n = manager.mergeStateWithCatalog(
+            { plugins: { CustomPlugin: { activeVersion: "1.0.0", enabled: true } } },
+            { items: [{ id: "CustomPlugin", name: "CustomPlugin", fullName: "MVP-Savyn/CustomPlugin", description: "Repo desc" }] },
+            false,
+            pkgVer,
+            ["CustomPlugin"],
+            false,
+            [],
+            i18nTmp
+        );
+        assert.equal(mergedI18n.plugins[0].i18n?.es?.short, "Desde manifiesto");
+        assert.equal(mergedI18n.plugins[0].description, "Manifest desc");
+    } finally {
+        fs.rmSync(i18nTmp, { recursive: true, force: true });
+    }
+
+    // SuperCord_TogglePlugin returns external:true for legacy external plugins
+    const togTmp = fs.mkdtempSync(path.join(os.tmpdir(), "sc-tog-"));
+    try {
+        const fakeData = path.join(togTmp, "SuperCord");
+        const p2pDist = path.join(togTmp, "DiscordP2P", "bundles", "addon-dist");
+        fs.mkdirSync(fakeData, { recursive: true });
+        fs.mkdirSync(p2pDist, { recursive: true });
+        fs.writeFileSync(path.join(p2pDist, "chain-loader.js"), "// p2p");
+        const handlers = new Map();
+        const mockIpc = {
+            removeHandler: (ch) => handlers.delete(ch),
+            handle: (ch, fn) => handlers.set(ch, fn)
+        };
+        manager.registerSuperCordIpc({
+            ipcMain: mockIpc,
+            app: null,
+            dataDir: fakeData,
+            configBaseDir: path.join(togTmp, "cfg"),
+            pluginsDir: path.join(fakeData, "plugins"),
+            statePath: path.join(fakeData, "state.json"),
+            catalogCachePath: path.join(fakeData, "catalog-cache.json"),
+            version: pkgVer
+        });
+        const togRes = await handlers.get("SuperCord_TogglePlugin")(null, "DiscordP2P", false);
+        assert.equal(togRes.ok, false);
+        assert.equal(togRes.external, true);
+        assert.equal(handlers.has("SuperCord_GetPluginPreview"), true);
+        assert.equal(handlers.has("SuperCord_GetAvatar"), true);
+        assert.equal(handlers.has("SuperCord_MarkWelcomeShown"), true);
+
+        const welcomeRes = await handlers.get("SuperCord_MarkWelcomeShown")();
+        assert.equal(welcomeRes.ok, true);
+        const stateAfterWelcome = JSON.parse(fs.readFileSync(path.join(fakeData, "state.json"), "utf8"));
+        assert.equal(stateAfterWelcome.welcomeShown, true);
+        assert.equal(stateAfterWelcome.welcomeVersion, 1);
+    } finally {
+        fs.rmSync(togTmp, { recursive: true, force: true });
+    }
+
+    // First-install welcome screen offline bundle & guards
+    const loaderSrcWelcome = fs.readFileSync(path.join(root, "supercord-loader.js"), "utf8");
+    assert.ok(fs.statSync(path.join(root, "manager", "welcome", "welcome-bundle.js")).size > 100_000, "Offline welcome-bundle.js must exist");
+    assert.ok(loaderSrcWelcome.includes("if (!hasSeenCurrentWelcome(state))"), "supercord-loader.js must only inject welcome bundle when welcome revision is unseen");
+    assert.ok(loaderSrcWelcome.includes("const WELCOME_REVISION = 1;"), "supercord-loader.js must define WELCOME_REVISION");
+    assert.ok(renSrc.includes("markWelcomeShown"), "renderer.js must persist welcomeShown via IPC");
+    assert.ok(renSrc.includes("dialog.showModal()"), "renderer.js must open welcome overlay with native dialog.showModal()");
+    assert.ok(renSrc.includes("createPluginIconBadge"), "renderer.js must render plugin icons generically");
+    assert.ok(renSrc.includes("attachCardTilt3D"), "renderer.js must apply 3D hover tilt to plugin cards");
+    assert.ok(renSrc.includes("syncHomeIcon"), "renderer.js must support custom Discord home icon");
+    assert.equal(renSrc.includes("cdn.jsdelivr.net"), false, "renderer.js must not load Three.js from external CDN");
 }
 
 // 11. Installer artifacts exist
