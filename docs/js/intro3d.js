@@ -40,6 +40,8 @@ function getTargetDpr(tier) {
   const raw = window.devicePixelRatio || 1;
   if (tier === "low") return Math.min(raw, 1.25);
   if (tier === "medium") return Math.min(raw, 1.5);
+  // Suavizado muy ligero en escritorios no-Gecko con escala baja (sin penalizar móviles ni pantallas HiDPI)
+  if (!isGecko && raw < 1.4) return Math.min(raw * 1.15, 1.5);
   return Math.min(raw, 2.0);
 }
 
